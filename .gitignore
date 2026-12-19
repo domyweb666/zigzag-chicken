@@ -1,0 +1,16 @@
+# Godot
+.godot/
+*.translation
+# iOS 匯出結果
+build/
+# 解音檔的密碼，不能外流
+.secrets/
+
+# VibeRails 暫存
+.vibe/.turn-count
+
+# 提交前檢查用的 Python 工具（gdtoolkit），照 .githooks/requirements.txt 重建
+.venv/
+
+# Godot 執行檔（從官方 4.7.2 穩定版壓縮檔解出來，不進版本庫）。tools/ 底下的 Python 工具要進版本庫
+tools/godot/

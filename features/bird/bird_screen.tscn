@@ -1,0 +1,486 @@
+[gd_scene load_steps=36 format=3]
+
+[ext_resource type="Script" path="res://features/bird/bird_screen.gd" id="1_screen"]
+[ext_resource type="Script" path="res://features/bird/bird_board.gd" id="2_board"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_dirt.png" id="3_dirt"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_chicken.png" id="4_chicken"]
+[ext_resource type="FontFile" path="res://features/bird/bird_font_cubic11.ttf" id="5_font"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_finger.png" id="7_finger"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_start.wav" id="10_start"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_1.wav" id="11_turn_1"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_2.wav" id="11_turn_2"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_3.wav" id="11_turn_3"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_crash.wav" id="12_crash"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_board.wav" id="13_board"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_record.wav" id="14_record"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_button.wav" id="15_button"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_music.ogg" id="16_music"]
+
+[sub_resource type="LabelSettings" id="score_settings"]
+font = ExtResource("5_font")
+font_size = 88
+outline_size = 12
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="hint_settings"]
+font = ExtResource("5_font")
+font_size = 55
+outline_size = 10
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="title_settings"]
+font = ExtResource("5_font")
+font_size = 132
+font_color = Color(0.9843, 0.949, 0.2118, 1)
+outline_size = 18
+outline_color = Color(0.6745, 0.1961, 0.1961, 1)
+shadow_size = 18
+shadow_color = Color(0, 0, 0, 1)
+shadow_offset = Vector2(6, 12)
+
+[sub_resource type="LabelSettings" id="caption_settings"]
+font = ExtResource("5_font")
+font_size = 44
+font_color = Color(0.6078, 0.6784, 0.7176, 1)
+
+[sub_resource type="LabelSettings" id="value_settings"]
+font = ExtResource("5_font")
+font_size = 110
+outline_size = 16
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="small_settings"]
+font = ExtResource("5_font")
+font_size = 33
+outline_size = 6
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="gameover_settings"]
+font = ExtResource("5_font")
+font_size = 88
+font_color = Color(0.9843, 0.949, 0.2118, 1)
+outline_size = 16
+outline_color = Color(0.6745, 0.1961, 0.1961, 1)
+
+[sub_resource type="LabelSettings" id="notice_settings"]
+font = ExtResource("5_font")
+font_size = 44
+font_color = Color(0.9843, 0.949, 0.2118, 1)
+outline_size = 8
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="seed_settings"]
+font = ExtResource("5_font")
+font_size = 33
+outline_size = 6
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="button_settings"]
+font = ExtResource("5_font")
+font_size = 66
+outline_size = 10
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="panel_style"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 12
+border_width_top = 12
+border_width_right = 12
+border_width_bottom = 12
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="tag_style"]
+bg_color = Color(0.6745, 0.1961, 0.1961, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_style"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 12
+border_width_top = 12
+border_width_right = 12
+border_width_bottom = 12
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_down_style"]
+bg_color = Color(0.349, 0.3373, 0.3216, 1)
+border_width_left = 12
+border_width_top = 12
+border_width_right = 12
+border_width_bottom = 12
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Gradient" id="grass_gradient"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25)
+colors = PackedColorArray(0.6, 0.898, 0.3137, 1, 0.4157, 0.7451, 0.1882, 1)
+
+[sub_resource type="GradientTexture2D" id="grass_top_texture"]
+gradient = SubResource("grass_gradient")
+width = 4
+height = 16
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
+[sub_resource type="GradientTexture2D" id="grass_bottom_texture"]
+gradient = SubResource("grass_gradient")
+width = 4
+height = 16
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="AudioStreamRandomizer" id="turn_rotation"]
+playback_mode = 2
+streams_count = 3
+stream_0/stream = ExtResource("11_turn_1")
+stream_1/stream = ExtResource("11_turn_2")
+stream_2/stream = ExtResource("11_turn_3")
+
+[node name="BirdScreen" type="Node2D"]
+script = ExtResource("1_screen")
+
+[node name="Sky" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="World" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="Trail" type="Line2D" parent="World"]
+unique_name_in_owner = true
+width = 14.0
+default_color = Color(0.9843, 0.949, 0.2118, 1)
+joint_mode = 0
+
+[node name="TopWall" type="Polygon2D" parent="World"]
+unique_name_in_owner = true
+texture_repeat = 2
+texture = ExtResource("3_dirt")
+texture_scale = Vector2(0.25, 0.25)
+
+[node name="BottomWall" type="Polygon2D" parent="World"]
+unique_name_in_owner = true
+texture_repeat = 2
+texture = ExtResource("3_dirt")
+texture_scale = Vector2(0.25, 0.25)
+
+[node name="TopEdge" type="Line2D" parent="World"]
+unique_name_in_owner = true
+width = 16.0
+texture = SubResource("grass_top_texture")
+texture_mode = 1
+
+[node name="BottomEdge" type="Line2D" parent="World"]
+unique_name_in_owner = true
+width = 16.0
+texture = SubResource("grass_bottom_texture")
+texture_mode = 1
+
+[node name="Bird" type="Sprite2D" parent="World"]
+unique_name_in_owner = true
+scale = Vector2(4, 4)
+texture = ExtResource("4_chicken")
+offset = Vector2(-4, -3)
+hframes = 8
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Flash" type="ColorRect" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.8)
+
+[node name="ScoreLabel" type="Label" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 110.0
+offset_bottom = 220.0
+text = "0"
+label_settings = SubResource("score_settings")
+horizontal_alignment = 1
+
+[node name="HintLabel" type="Label" parent="Hud"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 50.0
+offset_top = 300.0
+offset_right = -50.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("hint_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+
+[node name="SaveNotice" type="Label" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = -40.0
+offset_bottom = 100.0
+mouse_filter = 2
+label_settings = SubResource("notice_settings")
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ReadyGroup" type="Control" parent="Hud"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Logo" type="Control" parent="Hud/ReadyGroup"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -330.0
+offset_top = 330.0
+offset_right = 330.0
+offset_bottom = 570.0
+mouse_filter = 2
+
+[node name="Plate" type="Panel" parent="Hud/ReadyGroup/Logo"]
+layout_mode = 0
+offset_right = 660.0
+offset_bottom = 240.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel_style")
+
+[node name="TitleLabel" type="Label" parent="Hud/ReadyGroup/Logo"]
+layout_mode = 0
+offset_top = 48.0
+offset_right = 660.0
+offset_bottom = 222.0
+text = "折線雞"
+label_settings = SubResource("title_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TapHint" type="Control" parent="Hud/ReadyGroup"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -540.0
+offset_top = 200.0
+offset_right = 540.0
+offset_bottom = 560.0
+mouse_filter = 2
+
+[node name="Finger" type="Sprite2D" parent="Hud/ReadyGroup/TapHint"]
+unique_name_in_owner = true
+position = Vector2(400, 90)
+scale = Vector2(6, 6)
+texture = ExtResource("7_finger")
+hframes = 2
+
+[node name="TapLabel" type="Label" parent="Hud/ReadyGroup/TapHint"]
+layout_mode = 0
+offset_left = 490.0
+offset_top = 30.0
+offset_right = 830.0
+offset_bottom = 150.0
+text = "點一下"
+label_settings = SubResource("score_settings")
+vertical_alignment = 1
+
+[node name="GameOverGroup" type="Control" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2_board")
+
+[node name="Dim" type="ColorRect" parent="Hud/GameOverGroup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="GameOverLabel" type="Label" parent="Hud/GameOverGroup"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -540.0
+offset_top = -640.0
+offset_right = 540.0
+offset_bottom = -500.0
+text = "撞牆了！"
+label_settings = SubResource("gameover_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Board" type="Control" parent="Hud/GameOverGroup"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -450.0
+offset_top = -440.0
+offset_right = 450.0
+offset_bottom = 292.0
+mouse_filter = 2
+
+[node name="Frame" type="Panel" parent="Hud/GameOverGroup/Board"]
+layout_mode = 0
+offset_right = 900.0
+offset_bottom = 564.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel_style")
+
+[node name="ScoreCaption" type="Label" parent="Hud/GameOverGroup/Board"]
+layout_mode = 0
+offset_top = 66.0
+offset_right = 900.0
+offset_bottom = 116.0
+text = "這一局"
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 1
+
+[node name="ScoreValue" type="Label" parent="Hud/GameOverGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_top = 116.0
+offset_right = 900.0
+offset_bottom = 246.0
+text = "0"
+label_settings = SubResource("value_settings")
+horizontal_alignment = 1
+
+[node name="BestCaption" type="Label" parent="Hud/GameOverGroup/Board"]
+layout_mode = 0
+offset_top = 286.0
+offset_right = 900.0
+offset_bottom = 336.0
+text = "最高分"
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 1
+
+[node name="NewTag" type="Panel" parent="Hud/GameOverGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 548.0
+offset_top = 280.0
+offset_right = 712.0
+offset_bottom = 340.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("tag_style")
+
+[node name="NewTagLabel" type="Label" parent="Hud/GameOverGroup/Board/NewTag"]
+layout_mode = 0
+offset_top = 8.0
+offset_right = 164.0
+offset_bottom = 48.0
+text = "新紀錄"
+label_settings = SubResource("small_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BestValue" type="Label" parent="Hud/GameOverGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_top = 336.0
+offset_right = 900.0
+offset_bottom = 466.0
+text = "0"
+label_settings = SubResource("value_settings")
+horizontal_alignment = 1
+
+[node name="RetryButton" type="Button" parent="Hud/GameOverGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 258.0
+offset_top = 604.0
+offset_right = 642.0
+offset_bottom = 724.0
+disabled = true
+theme_override_styles/normal = SubResource("button_style")
+theme_override_styles/hover = SubResource("button_style")
+theme_override_styles/pressed = SubResource("button_down_style")
+theme_override_styles/disabled = SubResource("button_style")
+theme_override_styles/focus = SubResource("button_style")
+
+[node name="RetryLabel" type="Label" parent="Hud/GameOverGroup/Board/RetryButton"]
+layout_mode = 0
+offset_top = 6.0
+offset_right = 384.0
+offset_bottom = 96.0
+text = "再玩一次"
+label_settings = SubResource("button_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SeedLabel" type="Label" parent="Hud/GameOverGroup"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -540.0
+offset_top = 320.0
+offset_right = 540.0
+offset_bottom = 380.0
+label_settings = SubResource("seed_settings")
+horizontal_alignment = 1
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("16_music")
+volume_db = -7.0
+
+[node name="ButtonSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("15_button")
+
+[node name="StartSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("10_start")
+
+[node name="TurnSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = SubResource("turn_rotation")
+
+[node name="CrashSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("12_crash")
+
+[node name="BoardSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("13_board")
+
+[node name="RecordSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("14_record")

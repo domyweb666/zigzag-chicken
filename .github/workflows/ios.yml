@@ -1,0 +1,269 @@
+# 打包 iPhone 版、送 TestFlight。簽章和上傳照蘿蔔旅行那條抄的。
+# 什麼時候跑：推 tf- 開頭的標籤（例如 tf-1），或到 GitHub 的 Actions 頁手動按。平常推程式不會跑。
+# 第一次要做的事在 tools/ios/README.md。測試說明寫在 tools/ios/testflight_notes.txt。
+# 手動按時勾「只編譯」：只要有 AUDIO_KEY，不用 Apple 的 secrets，確認編得過。
+name: iOS TestFlight
+
+on:
+  push:
+    tags: ["tf-*"]
+  workflow_dispatch:
+    inputs:
+      compile_only:
+        description: "只編譯，不簽章不上傳"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: org.domyweb.zigzagchicken
+  # 跟 export_presets.cfg 的 provisioning_profile_specifier_release 要一字不差
+  PROFILE_NAME: Zigzag Chicken CI App Store
+
+jobs:
+  # 便宜的機器先擋：缺 secret 就不開 Mac
+  check-secrets:
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.compile_only }}
+    steps:
+      - name: 六個 secrets 都放了嗎
+        env:
+          HAS_P12: ${{ secrets.APPLE_DIST_P12_BASE64 != '' }}
+          HAS_P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD != '' }}
+          HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_KEY: ${{ secrets.ASC_KEY_P8_BASE64 != '' || secrets.ASC_PRIVATE_KEY != '' }}
+          HAS_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ISSUER: ${{ secrets.ASC_ISSUER_ID != '' }}
+        run: |
+          MISSING=""
+          [ "$HAS_P12" = "true" ] || MISSING="$MISSING APPLE_DIST_P12_BASE64"
+          [ "$HAS_P12_PASSWORD" = "true" ] || MISSING="$MISSING APPLE_DIST_P12_PASSWORD"
+          [ "$HAS_TEAM" = "true" ] || MISSING="$MISSING APPLE_TEAM_ID"
+          [ "$HAS_KEY" = "true" ] || MISSING="$MISSING ASC_KEY_P8_BASE64（或 ASC_PRIVATE_KEY）"
+          [ "$HAS_KEY_ID" = "true" ] || MISSING="$MISSING ASC_KEY_ID"
+          [ "$HAS_ISSUER" = "true" ] || MISSING="$MISSING ASC_ISSUER_ID"
+          if [ -n "$MISSING" ]; then
+            echo "::error::還沒放的 secret：$MISSING。步驟在 tools/ios/README.md。"
+            exit 1
+          fi
+          echo "六個 secrets 都在"
+
+  ios-build:
+    name: 打包並上傳（macOS）
+    needs: check-secrets
+    if: ${{ always() && (needs.check-secrets.result == 'success' || inputs.compile_only) }}
+    # Apple 只收 iOS 26 SDK（Xcode 26）編的 app
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 設暫存路徑
+        run: |
+          {
+            echo "KEYCHAIN_PATH=$RUNNER_TEMP/chicken-ci.keychain-db"
+            echo "AUTH_KEY_PATH=$RUNNER_TEMP/AuthKey.p8"
+            echo "ARCHIVE_PATH=$RUNNER_TEMP/Chicken.xcarchive"
+            echo "EXPORT_PATH=$RUNNER_TEMP/export"
+          } >> "$GITHUB_ENV"
+
+      - name: 選 Xcode 26
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: 快取 Godot 與外掛
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: dl
+          key: godot-4.7.2-admob-5.1.0
+
+      - name: 下載 Godot、匯出範本、AdMob 的 iPhone 檔
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p dl && cd dl
+          G=https://github.com/godotengine/godot/releases/download/4.7.2-stable
+          P=https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0
+          curl -sSLf --retry 3 -o godot.zip "$G/Godot_v4.7.2-stable_macos.universal.zip"
+          curl -sSLf --retry 3 -o t.tpz "$G/Godot_v4.7.2-stable_export_templates.tpz"
+          curl -sSLf --retry 3 -o admob-ios.zip "$P/ios-template-v4.7.2.zip"
+          shasum -a 256 -c - <<'S'
+          c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  godot.zip
+          f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  t.tpz
+          6e7f1c807761f9c0ad45d335ac4c74acd4bba7a31f9e1c7cd16a5220010cce71  admob-ios.zip
+          S
+          unzip -qj t.tpz templates/ios.zip templates/version.txt -d tpl
+          rm t.tpz
+
+      - name: 裝好 Godot 與外掛
+        run: |
+          set -euo pipefail
+          unzip -q dl/godot.zip -d "$RUNNER_TEMP/godot"
+          T="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          mkdir -p "$T" && cp dl/tpl/* "$T/"
+          unzip -q dl/admob-ios.zip -d "$RUNNER_TEMP/admob-ios"
+          bash tools/ios/install_admob.sh "$RUNNER_TEMP/admob-ios"
+          touch dl/.gdignore
+
+      - name: 解開音檔
+        env:
+          AUDIO_KEY: ${{ secrets.AUDIO_KEY }}
+        run: bash tools/ios/unpack_audio.sh
+
+      - name: 用 Godot 產生 Xcode 專案
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          sed -i '' -e "s/TEAMID0000/${APPLE_TEAM_ID:-TEAMID0000}/" \
+            -e "s/^application\/version=.*/application\/version=\"$BUILD_NUMBER\"/" export_presets.cfg
+          GODOT="$(ls -d "$RUNNER_TEMP"/godot/*.app | head -1)/Contents/MacOS/Godot"
+          "$GODOT" --headless --path . --import > import.log 2>&1 || true
+          # 只產生專案時 Godot 的結束碼不準，看檔案和紀錄
+          "$GODOT" --headless --path . --export-release iOS build/chicken.ipa > export.log 2>&1 || true
+          grep -E "ERROR|AdMob" import.log export.log || true
+          if grep -E "Project export for preset .* failed" export.log; then exit 1; fi
+          plutil -lint build/chicken.xcodeproj/project.pbxproj
+
+      - name: 只編譯（不簽章）
+        if: ${{ inputs.compile_only }}
+        run: |
+          xcodebuild build -project build/chicken.xcodeproj -scheme chicken -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+
+      - name: 還原發佈憑證到暫時鑰匙圈
+        if: ${{ !inputs.compile_only }}
+        env:
+          APPLE_DIST_P12_BASE64: ${{ secrets.APPLE_DIST_P12_BASE64 }}
+          APPLE_DIST_P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          # .p12 裡如果已經帶著 Apple 的中繼憑證，後面再匯一次會回
+          # 「The specified item already exists in the keychain」而整步變紅。
+          # 所以「已經在裡面」當成過，其他錯誤照樣紅；最後用 find-identity 把關。
+          import_into_keychain() {
+            local label="$1"
+            shift
+            echo "匯入：$label"
+            if ! security import "$@" 2> "$RUNNER_TEMP/import.err"; then
+              if grep -q "already exists" "$RUNNER_TEMP/import.err"; then
+                echo "  已經在鑰匙圈裡，略過"
+              else
+                cat "$RUNNER_TEMP/import.err" >&2
+                return 1
+              fi
+            fi
+          }
+          P12_PATH="$RUNNER_TEMP/dist.p12"
+          printf '%s' "$APPLE_DIST_P12_BASE64" | base64 --decode > "$P12_PATH"
+          import_into_keychain "發佈憑證 .p12" "$P12_PATH" -P "$APPLE_DIST_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$P12_PATH"
+          # Apple 的中繼憑證（簽章鏈要完整，codesign 才認得發佈憑證）
+          curl -sSfL -o "$RUNNER_TEMP/wwdr-g3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
+          curl -sSfL -o "$RUNNER_TEMP/wwdr-g4.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG4.cer
+          import_into_keychain "Apple 中繼憑證 G3" "$RUNNER_TEMP/wwdr-g3.cer" -k "$KEYCHAIN_PATH" -A
+          import_into_keychain "Apple 中繼憑證 G4" "$RUNNER_TEMP/wwdr-g4.cer" -k "$KEYCHAIN_PATH" -A
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          IDENTITIES="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")"
+          echo "$IDENTITIES"
+          if ! grep -q "Apple Distribution" <<< "$IDENTITIES"; then
+            echo "::error::鑰匙圈裡沒有可用的 Apple Distribution 簽章身分（.p12 或它的密碼不對）"
+            exit 1
+          fi
+
+      - name: 還原 App Store Connect API 金鑰
+        if: ${{ !inputs.compile_only }}
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 || secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          bash tools/ios/restore_asc_key.sh "$AUTH_KEY_PATH"
+
+      - name: 向 Apple 申請上架用描述檔
+        if: ${{ !inputs.compile_only }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          CERT_SERIAL="$(security find-certificate -c "Apple Distribution" -p "$KEYCHAIN_PATH" | openssl x509 -noout -serial | cut -d= -f2)"
+          export CERT_SERIAL
+          ASC_KEY_P8_PATH="$AUTH_KEY_PATH" node tools/ios/appstore_profile.mjs
+
+      - name: archive（手動簽章，設定在 export_presets.cfg）
+        if: ${{ !inputs.compile_only }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project build/chicken.xcodeproj \
+            -scheme chicken \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE_PATH" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN_PATH"
+
+      - name: 上傳 App Store Connect
+        if: ${{ !inputs.compile_only }}
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          sed -e "s/TEAM_ID_PLACEHOLDER/$APPLE_TEAM_ID/" \
+            -e "s/BUNDLE_ID_PLACEHOLDER/$BUNDLE_ID/" \
+            -e "s/PROFILE_NAME_PLACEHOLDER/$PROFILE_NAME/" \
+            tools/ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$EXPORT_PATH" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$AUTH_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: 刪鑰匙圈與金鑰（不管成敗）
+        if: always()
+        run: |
+          security delete-keychain "$KEYCHAIN_PATH" || true
+          rm -f "$AUTH_KEY_PATH" "$RUNNER_TEMP/dist.p12"
+
+  testflight-notes:
+    name: 填 TestFlight 測試說明
+    needs: ios-build
+    if: ${{ always() && needs.ios-build.result == 'success' && !inputs.compile_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 || secrets.ASC_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 等處理完並填說明
+        run: |
+          set -euo pipefail
+          export ASC_KEY_P8_PATH="$RUNNER_TEMP/AuthKey.p8"
+          bash tools/ios/restore_asc_key.sh "$ASC_KEY_P8_PATH"
+          TESTFLIGHT_NOTES="$(cat tools/ios/testflight_notes.txt)" node tools/ios/testflight_notes.mjs
+          rm -f "$ASC_KEY_P8_PATH"
