@@ -131,7 +131,7 @@ jobs:
           "$GODOT" --headless --path . --import > import.log 2>&1 || true
           # 只產生專案時 Godot 的結束碼不準，看檔案和紀錄
           "$GODOT" --headless --path . --export-release iOS build/chicken.ipa > export.log 2>&1 || true
-          grep -E "ERROR|AdMob" import.log export.log || true
+          grep -E -A4 "ERROR|AdMob" import.log export.log || true
           if grep -E "Project export for preset .* failed" export.log; then exit 1; fi
           plutil -lint build/chicken.xcodeproj/project.pbxproj
 
