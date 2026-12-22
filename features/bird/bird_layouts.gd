@@ -1,7 +1,15 @@
 extends RefCounted
-## 井裡的圖案，一組一段，由上往下排。= 平台、B 箱子、? 一半機率是箱子、O 彈簧、c 玉米、. 空的。
+## 井裡的圖案，一組一段，由上往下排。= 平台、B 箱子、? 一半機率是箱子、O 彈簧、c 玉米、F 狐狸、. 空的。
 ## 每列剛好 10 格。平台一定留連續兩格以上的洞或用箱子塞住，所以往下永遠有路。
+## 這裡只放圖案，抽哪一組由 bird_spawn.gd 決定。
 
+# 狐狸飄的那一段是空的，旁邊沒有箱子擋著，遠遠就看得到。
+const FOX_LANE: String = "........../..F......./.........."
+# 上面空兩排，遠遠就看得出是一道牆，也留了位置瞄準。
+const BOX_WALL: String = (
+	"........../........../BBBBBBBBBB/BBBBBBBBBB/BBBBBBBBBB/BBBBBBBBBB"
+	+ "/BBBBBBBBBB/BBBBBBBBBB/BBBBBBBBBB/BBBBBBBBBB"
+)
 const OPENING: String = "..BBBBBB../..BBBBBB../..BB??BB../........../c........c"
 
 const EASY: PackedStringArray = [

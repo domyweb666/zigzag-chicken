@@ -1,163 +1,234 @@
 extends RefCounted
-## 生成：管道是一串轉折點，第 k 個轉折點只看 (難度表, seed, k, 上一個轉折點)，不讀玩家。
-## 座標用毫像素（1 px = 1000 mpx），全整數。前進軸 x 往右，橫向軸 y 往下（跟畫面一樣）。
-## 每一段有自己的斜率（千分比，1000 = 45 度往下、-1000 = 45 度往上）。
-## 速度指沿著路徑走的速度，陡坡緩坡一樣快（多米 2026-12-17：坡長就快、坡短就慢不一致）。
-## 玩家點一下，鳥就換成下一段的斜率，所以只要在轉角點對時機就能沿著中線飛。
+## 生成：照 seed 一組一組往下排井裡的東西，也記著每一格現在是什麼、狐狸飄到哪。
+## 第 k 組只看 (難度表, seed, k, 已經排了幾排, 前面抽過哪幾組)，不讀玩家，同一個 seed 一定是同一關。
 
-enum Knob { WINDOW_MS, LOOKAHEAD_MS, TURN_GAP_MS, TURN_PERMILLE, GAP_JITTER_PERMILLE }
-enum Opening { RUNWAY_MS }
-## make_node 回傳陣列的欄位：新轉折點的位置、中線、半淨寬，以及從上一個點到它那一段的斜率與沿坡速度。
-## calc_start_node 只有前三個欄位。
-enum NodeField { POS, CENTER, HALF, SLOPE, SPEED }
+enum Knob { SPIKE_PX_PER_SEC, MIDDLE_PERMILLE, HARD_PERMILLE, GAP_ROWS }
+## 井裡的一格是什麼。彈簧撞過一次就變成 SPENT_SPRING：照彈，但不再給分。
+enum Kind { EMPTY, BOX, PLATFORM, SPRING, SPENT_SPRING, CORN, FOX }
+enum Tier { EASY, MIDDLE, HARD }
 
+const BirdLayouts := preload("res://features/bird/bird_layouts.gd")
+const EndlessHash := preload("res://features/endless/endless_hash.gd")
 const EndlessRng := preload("res://features/endless/endless_rng.gd")
 const EndlessTable := preload("res://features/endless/endless_table.gd")
 
 const KNOB_NAMES: PackedStringArray = [
-	"window_ms", "lookahead_ms", "turn_gap_ms", "turn_permille", "gap_jitter_permille"
+	"spike_px_per_sec", "middle_permille", "hard_permille", "gap_rows"
 ]
-# 硬下限：可視 600 ms、轉彎間隔 250 ms 照七款評估。時間窗研究定 150 ms，理由是按住型「按下再放開最快約 130 ms」；
-# 極速鳥改成點一下型，沒有這個限制，多米 2026-12-17 要一開局就死六成以上，下限降到 50 ms。
-# 轉彎間隔長短不一的幅度（千分比）沒有下限，0 就是每段一樣長。
-const KNOB_FLOORS: PackedInt64Array = [50, 600, 250, 0, 0]
-const OPENING_NAMES: PackedStringArray = ["runway_ms"]
-
-const MPX_PER_PX: int = 1000
+# 尖刺一定要會動，不然放著不玩也不會死。兩組圖案中間至少空一排，不然會黏成一團。
+const KNOB_FLOORS: PackedInt64Array = [1, 0, 0, 1]
+const SEED_MAX: int = 0xFFFFFFFF
+const COLUMNS: int = 10
+const CELL_PX: float = 96.0
+const WALL_LEFT_PX: float = 60.0
+const WALL_RIGHT_PX: float = 1020.0
+const FOX_PX_PER_SEC: float = 260.0
+# 離牆這麼近就轉身，尾巴和手才不會插進牆裡。
+const FOX_WALL_ROOM_PX: float = 110.0
+const CLEAR_ABOVE_PX: float = 200.0
 const PERMILLE: int = 1000
-const MS_PER_SEC: int = 1000
-# 斜邊長用百萬分比算，整數開方才夠準。
-const PER_MILLION: int = PERMILLE * PERMILLE
+const LAYOUT_STREAM: int = 1
+# 同一級裡最近出過的這幾組不再抽，才不會一直看到同一個畫面。
+const RECENT_LAYOUTS: int = 6
+# 平均幾組圖案放一隻狐狸。
+const FOX_ONE_IN: int = 3
+# 每往下這麼多排擋一道厚箱子牆。會瞄準的一局大約掉 90 到 110 排，這樣一局碰得到兩道。
+const BOX_WALL_EVERY_ROWS: int = 45
+const MARK_MAYBE_BOX: String = "?"
+const KIND_OF_MARK: Dictionary[String, int] = {
+	".": Kind.EMPTY,
+	"B": Kind.BOX,
+	"=": Kind.PLATFORM,
+	"O": Kind.SPRING,
+	"c": Kind.CORN,
+	"F": Kind.FOX,
+}
 
-# 速度的換算基準，照畫面放大之前定的：直向螢幕寬 1080，鳥在左邊 240，前方看得到 840。
-# 畫面後來放大了，實際看得到的比較少，但改這個數字會改速度和難度，所以不跟著改。
-# 研究用的 1440 是往上捲的版本，這裡不適用。
-const VISIBLE_AHEAD_PX: int = 840
-const FIELD_TOP_MPX: int = 300 * MPX_PER_PX
-const FIELD_BOTTOM_MPX: int = 1800 * MPX_PER_PX
-const FIELD_MID_MPX: int = (FIELD_TOP_MPX + FIELD_BOTTOM_MPX) / 2
-# 判定半寬比畫出來的雞小很多：擦到羽毛不算死，玩家才會覺得公平。
-const HITBOX_HALF_MPX: int = 12 * MPX_PER_PX
-# 鳥身後那一段平的要蓋到畫面左緣（鳥在 240 px）。
-const BIRD_BACK_MPX: int = 300 * MPX_PER_PX
-# 角度在 20 到 60 度之間變化（多米 2026-12-17：不要都是 45 度）。斜率千分比 = tan(角度) × 1000。
-# 最緩 20 度：每個轉角照樣是右上、右下大翻轉，翻轉幅度至少 40 度。
-const GENTLEST_SLOPE_PERMILLE: int = 364
-# 最陡 60 度。時間窗的換算以「60 度往上接 60 度往下」這種全遊戲最急的轉角為準。
-const MAX_SLOPE_PERMILLE: int = 1732
-const LEVEL_STREAM: int = 1
-# 沿坡速度固定時，轉角早晚 dt 毫秒造成的上下偏差 = 速度 × dt × cos a × (tan a + tan b)，
-# a 是誤差那段時間鳥走的方向、b 是另一段。兩段都在 20 到 60 度時，最大值是 a = 30 度、b = 60 度的 2 倍。
-const WORST_TURN_PERMILLE: int = 2000
-
-
-static func calc_speed_px_per_sec(table: EndlessTable, node_index: int) -> int:
-	return VISIBLE_AHEAD_PX * MS_PER_SEC / table.get_value(Knob.LOOKAHEAD_MS, node_index)
-
-
-# 鳥中心可以待的範圍是中線上下各一個半淨寬。轉角早晚可以差的總時間 = 淨寬 ÷ (沿坡速度 × 偏差倍數)。
-# 用最壞的偏差倍數反推半淨寬，任何轉角的容許時間都不會少於 WINDOW_MS；
-# 大部分轉角沒那麼刁鑽，實際容許的時間比 WINDOW_MS 寬。
-static func calc_half_mpx(table: EndlessTable, node_index: int) -> int:
-	var speed_px: int = calc_speed_px_per_sec(table, node_index)
-	var window_ms: int = table.get_value(Knob.WINDOW_MS, node_index)
-	return speed_px * window_ms * WORST_TURN_PERMILLE / (2 * PERMILLE)
+var _table: EndlessTable
+var _first_row: int = 0
+var _kinds: PackedByteArray = PackedByteArray()
+var _foxes: Array[Fox] = []
+var _run_seed: int = 0
+var _layout_count: int = 0
+var _row_count: int = 0
+var _last_layout: String = ""
+var _box_wall_end_rows: PackedInt32Array = PackedInt32Array()
+# 每一級最近抽過第幾組，越後面越新。
+var _recent_in_tier: Array[PackedInt32Array] = [
+	PackedInt32Array(), PackedInt32Array(), PackedInt32Array()
+]
 
 
-## 斜率 slope 的路徑，往右走 1 對應沿坡走多長（百萬分比）。往右的速度 = 沿坡速度 × 百萬 ÷ 這個值。
-static func calc_hypot_per_million(slope_permille: int) -> int:
-	var rise: int = slope_permille * PERMILLE
-	return calc_isqrt(PER_MILLION * PER_MILLION + rise * rise)
+class Fox:
+	extends RefCounted
+	var cell: int = 0
+	var at_x_px: float = 0.0
+	var at_y_px: float = 0.0
+	var direction: int = 1
 
 
-# 整數開方（往下取整）。引擎的 sqrt 是浮點，深模組在電腦和手機上要算出一模一樣的整數，所以自己算。
-static func calc_isqrt(value: int) -> int:
-	if value <= 0:
-		return 0
-	var root: int = value
-	var next_root: int = (root + 1) / 2
-	while next_root < root:
-		root = next_root
-		next_root = (root + value / root) / 2
-	return root
+func _init(table: EndlessTable, run_seed: int, first_y_px: float) -> void:
+	if run_seed < 0 or run_seed > SEED_MAX:
+		push_error("bird_spawn：seed 要在 0 到 %d 之間，收到 %d，改用 0" % [SEED_MAX, run_seed])
+		run_seed = 0
+	_table = table
+	_first_row = ceili(first_y_px / CELL_PX)
+	_run_seed = run_seed
 
 
-static func calc_start_node(table: EndlessTable) -> PackedInt64Array:
-	return PackedInt64Array([-BIRD_BACK_MPX, FIELD_MID_MPX, calc_half_mpx(table, 0)])
+## 往下補到這個高度為止。
+func fill_to(bottom_px: float) -> void:
+	while (_first_row + _row_count) * CELL_PX < bottom_px:
+		_add_next()
 
 
-static func make_node(
-	table: EndlessTable,
-	run_seed: int,
-	node_index: int,
-	prev_pos_mpx: int,
-	prev_center_mpx: int,
-	prev_slope_permille: int
-) -> PackedInt64Array:
-	var prev: int = node_index - 1
-	var speed_px: int = calc_speed_px_per_sec(table, prev)
-	var half_mpx: int = calc_half_mpx(table, node_index)
-	if node_index == 1:
-		# 第一段是起飛跑道：平的、比較長，起飛後有時間看清楚第一個轉角。
-		var runway_mpx: int = BIRD_BACK_MPX + speed_px * table.get_opening(Opening.RUNWAY_MS)
-		return PackedInt64Array([prev_pos_mpx + runway_mpx, prev_center_mpx, half_mpx, 0, speed_px])
-	# 不管用不用得到，每個轉折點固定抽兩個亂數（先斜率、再長短），改抽法才不會牽動別的地方。
-	var level_rng: EndlessRng = EndlessRng.new(run_seed, LEVEL_STREAM, node_index)
-	var slope_roll: int = level_rng.next_below(PER_MILLION)
-	var along_mpx: int = speed_px * _pick_gap_ms(table, prev, level_rng.next_below(PER_MILLION))
-	var slope: int = _pick_slope(
-		table.get_value(Knob.TURN_PERMILLE, prev),
-		-_calc_slope_room(prev_center_mpx - _calc_lowest_center(half_mpx), along_mpx),
-		_calc_slope_room(_calc_highest_center(half_mpx) - prev_center_mpx, along_mpx),
-		prev_slope_permille,
-		slope_roll
-	)
-	var forward_mpx: int = along_mpx * PER_MILLION / calc_hypot_per_million(slope)
-	var center_mpx: int = prev_center_mpx + forward_mpx * slope / PERMILLE
-	return PackedInt64Array([prev_pos_mpx + forward_mpx, center_mpx, half_mpx, slope, speed_px])
+func get_first_row() -> int:
+	return _first_row
 
 
-# 每一段飛多久在「轉彎間隔 ×（1 ± 幅度）」之間均勻抽。多米 2026-12-19 玩第 10 版發現每段一樣長，
-# 閉著眼睛照固定節奏點就能過（模擬的閉眼玩家中位活 46 秒，比高手還久），所以長短要不一樣。
-# 抽到太短的一律拉回轉彎間隔的硬下限，再短手指來不及。
-static func _pick_gap_ms(table: EndlessTable, node_index: int, roll: int) -> int:
-	var gap_ms: int = table.get_value(Knob.TURN_GAP_MS, node_index)
-	var jitter_permille: int = table.get_value(Knob.GAP_JITTER_PERMILLE, node_index)
-	var factor_permille: int = PERMILLE - jitter_permille + roll % (2 * jitter_permille + 1)
-	return maxi(gap_ms * factor_permille / PERMILLE, KNOB_FLOORS[Knob.TURN_GAP_MS])
+func get_cell_count() -> int:
+	return _kinds.size()
 
 
-static func _calc_lowest_center(half_mpx: int) -> int:
-	return FIELD_TOP_MPX + half_mpx + HITBOX_HALF_MPX
+func get_kind(cell: int) -> int:
+	return _kinds[cell]
 
 
-static func _calc_highest_center(half_mpx: int) -> int:
-	return FIELD_BOTTOM_MPX - half_mpx - HITBOX_HALF_MPX
+## 撞到的東西從井裡拿掉，彈簧留著但不再給分。已經撞過的彈簧回傳 false。
+func take_hit(cell: int, kind: int) -> bool:
+	if _kinds[cell] == Kind.SPENT_SPRING:
+		return false
+	_kinds[cell] = Kind.SPENT_SPRING if kind == Kind.SPRING else Kind.EMPTY
+	if kind == Kind.FOX:
+		_remove_fox(cell)
+	return true
 
 
-# 新轉折點的中線要留在畫面裡：沿坡走 along 之後上下最多只能移動 room，換算成斜率上限。
-# 上下移動 = along × sin，sin ≤ room ÷ along 等於 tan ≤ room ÷ √(along² − room²)。
-static func _calc_slope_room(room_mpx: int, along_mpx: int) -> int:
-	if room_mpx <= 0:
-		return 0
-	if room_mpx >= along_mpx:
-		return MAX_SLOPE_PERMILLE
-	return room_mpx * PERMILLE / calc_isqrt(along_mpx * along_mpx - room_mpx * room_mpx)
+func get_center_x_px(cell: int) -> float:
+	return WALL_LEFT_PX + (cell % COLUMNS + 0.5) * CELL_PX
 
 
-# 每一段都跟上一段上下反向：上一段往下，這一段就往上；起飛跑道之後第一段往哪邊由亂數決定。
-# 陡度在 [20 度, 這時最陡] 之間均勻抽，這時最陡 = 60 度的斜率 × 轉彎幅度千分比；
-# 再被畫面上下邊界夾住，夾到沒空間時走平的（只有設定很極端時才會發生）。
-static func _pick_slope(
-	turn_permille: int, slope_low: int, slope_high: int, prev_slope: int, roll: int
-) -> int:
-	var direction: int = 1 if roll % 2 == 0 else -1
-	if prev_slope != 0:
-		direction = -signi(prev_slope)
-	var room: int = slope_high if direction > 0 else -slope_low
-	var steepest: int = mini(MAX_SLOPE_PERMILLE * turn_permille / PERMILLE, room)
-	if steepest <= 0:
-		return 0
-	var gentlest: int = mini(GENTLEST_SLOPE_PERMILLE, steepest)
-	var magnitude: int = gentlest + (roll / 2) % (steepest - gentlest + 1)
-	return direction * magnitude
+func get_center_y_px(cell: int) -> float:
+	return (_first_row + cell / COLUMNS + 0.5) * CELL_PX
+
+
+func get_foxes() -> Array[Fox]:
+	return _foxes
+
+
+## 狐狸左右飄，碰到牆轉身。已經在畫面上方的拿掉。
+func move_foxes(sim_sec: float, camera_y_px: float) -> void:
+	for index: int in range(_foxes.size() - 1, -1, -1):
+		var fox: Fox = _foxes[index]
+		fox.at_x_px += fox.direction * FOX_PX_PER_SEC * sim_sec
+		var left_px: float = WALL_LEFT_PX + FOX_WALL_ROOM_PX
+		var right_px: float = WALL_RIGHT_PX - FOX_WALL_ROOM_PX
+		if fox.at_x_px < left_px or fox.at_x_px > right_px:
+			fox.at_x_px = clampf(fox.at_x_px, left_px, right_px)
+			fox.direction = -fox.direction
+		if fox.at_y_px < camera_y_px - CLEAR_ABOVE_PX:
+			_foxes.remove_at(index)
+
+
+## 尖刺現在每秒往下壓多少。表是一秒一格，中間照比例算，不會一秒跳一下。
+func calc_spike_speed(played_parts: int, parts_per_sec: int) -> float:
+	var played_sec: int = played_parts / parts_per_sec
+	var speed: int = _table.get_value(Knob.SPIKE_PX_PER_SEC, played_sec)
+	var next_speed: int = _table.get_value(Knob.SPIKE_PX_PER_SEC, played_sec + 1)
+	return speed + float(next_speed - speed) * (played_parts % parts_per_sec) / parts_per_sec
+
+
+## 每道箱子牆的底邊在哪，由上往下。
+func get_box_wall_end_px(wall_index: int) -> float:
+	return (_first_row + _box_wall_end_rows[wall_index]) * CELL_PX
+
+
+func get_box_wall_count() -> int:
+	return _box_wall_end_rows.size()
+
+
+func write_hash(writer: EndlessHash) -> void:
+	writer.put_ints([_run_seed, _first_row, _layout_count, _row_count])
+	writer.put_bytes(_kinds)
+	writer.put_bytes(_last_layout.to_utf8_buffer())
+	writer.put_bytes(_box_wall_end_rows.to_byte_array())
+	for recent: PackedInt32Array in _recent_in_tier:
+		writer.put_bytes(recent.to_byte_array())
+	for fox: Fox in _foxes:
+		writer.put_ints([fox.cell, fox.direction])
+		writer.put_floats([fox.at_x_px, fox.at_y_px])
+
+
+## 排下一組，連同後面空的那幾排。
+func _add_next() -> void:
+	var layout_rng: EndlessRng = EndlessRng.new(_run_seed, LAYOUT_STREAM, _layout_count)
+	_last_layout = _pick_layout(layout_rng)
+	_layout_count += 1
+	var is_mirrored: bool = layout_rng.next_below(2) == 1
+	for line: String in _last_layout.split("/"):
+		for column: int in COLUMNS:
+			var mark: String = line[COLUMNS - 1 - column if is_mirrored else column]
+			if mark == MARK_MAYBE_BOX:
+				_kinds.append(Kind.BOX if layout_rng.next_below(2) == 1 else Kind.EMPTY)
+			else:
+				_kinds.append(KIND_OF_MARK[mark])
+			if _kinds[-1] == Kind.FOX:
+				_add_fox(_kinds.size() - 1)
+		_row_count += 1
+	if _last_layout == BirdLayouts.BOX_WALL:
+		_box_wall_end_rows.append(_row_count)
+	var gap_rows: int = _table.get_value(Knob.GAP_ROWS, _row_count)
+	_row_count += gap_rows
+	for gap_cell: int in gap_rows * COLUMNS:
+		_kinds.append(Kind.EMPTY)
+
+
+func _add_fox(cell: int) -> void:
+	var fox: Fox = Fox.new()
+	fox.cell = cell
+	fox.at_x_px = get_center_x_px(cell)
+	fox.at_y_px = get_center_y_px(cell)
+	fox.direction = -1 if cell % COLUMNS < COLUMNS / 2 else 1
+	_foxes.append(fox)
+
+
+func _remove_fox(cell: int) -> void:
+	for index: int in _foxes.size():
+		if _foxes[index].cell == cell:
+			_foxes.remove_at(index)
+			return
+
+
+func _pick_layout(layout_rng: EndlessRng) -> String:
+	if _layout_count == 0:
+		return BirdLayouts.OPENING
+	if _row_count >= BOX_WALL_EVERY_ROWS * (_box_wall_end_rows.size() + 1):
+		return BirdLayouts.BOX_WALL
+	if _last_layout != BirdLayouts.FOX_LANE and layout_rng.next_below(FOX_ONE_IN) == 0:
+		return BirdLayouts.FOX_LANE
+	# 兩個機率都固定抽，改其中一條曲線才不會牽動另一條。
+	var is_middle: bool = _roll_permille(layout_rng, Knob.MIDDLE_PERMILLE)
+	var is_hard: bool = _roll_permille(layout_rng, Knob.HARD_PERMILLE)
+	if is_hard:
+		return _pick_fresh(layout_rng, Tier.HARD, BirdLayouts.HARD)
+	if is_middle:
+		return _pick_fresh(layout_rng, Tier.MIDDLE, BirdLayouts.MIDDLE)
+	return _pick_fresh(layout_rng, Tier.EASY, BirdLayouts.EASY)
+
+
+func _roll_permille(layout_rng: EndlessRng, knob: int) -> bool:
+	return layout_rng.next_below(PERMILLE) < _table.get_value(knob, _row_count)
+
+
+func _pick_fresh(layout_rng: EndlessRng, tier: int, layouts: PackedStringArray) -> String:
+	var recent: PackedInt32Array = _recent_in_tier[tier]
+	var fresh: PackedInt32Array = PackedInt32Array()
+	for index: int in layouts.size():
+		if not recent.has(index):
+			fresh.append(index)
+	var picked: int = fresh[layout_rng.next_below(fresh.size())]
+	recent.append(picked)
+	if recent.size() > RECENT_LAYOUTS:
+		recent.remove_at(0)
+	_recent_in_tier[tier] = recent
+	return layouts[picked]

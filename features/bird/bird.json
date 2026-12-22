@@ -1,53 +1,34 @@
 {
   "schema": "difficulty/1",
-  "revision": 13,
+  "revision": 14,
   "knobs": {
-    "window_ms": [
+    "spike_px_per_sec": [
       0,
-      82,
-      6,
-      77,
-      15,
-      71,
-      40,
-      63,
-      100,
-      57,
-      250,
-      52,
-      600,
-      50
+      150,
+      75,
+      900
     ],
-    "lookahead_ms": [
+    "middle_permille": [
+      2,
       0,
-      700
-    ],
-    "turn_gap_ms": [
-      0,
-      500,
-      15,
-      460,
-      40,
-      420,
-      100,
-      380,
-      250,
-      330,
-      600,
-      280
-    ],
-    "turn_permille": [
-      0,
-      900,
-      100,
+      62,
       1000
     ],
-    "gap_jitter_permille": [
+    "hard_permille": [
+      38,
       0,
-      400
+      98,
+      1000
+    ],
+    "gap_rows": [
+      32,
+      3,
+      33,
+      2,
+      77,
+      2,
+      78,
+      1
     ]
-  },
-  "opening": {
-    "runway_ms": 900
   }
 }

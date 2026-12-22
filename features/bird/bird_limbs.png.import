@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdk40xyr1otdu"
-path="res://.godot/imported/bird_pinball_torso.png-369e1f2d274cb24c35fef9d512426075.ctex"
+uid="uid://lu6vi4w0nr5v"
+path="res://.godot/imported/bird_limbs.png-235663624182dd4697dc6007526b1981.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://features/bird/bird_pinball_torso.png"
-dest_files=["res://.godot/imported/bird_pinball_torso.png-369e1f2d274cb24c35fef9d512426075.ctex"]
+source_file="res://features/bird/bird_limbs.png"
+dest_files=["res://.godot/imported/bird_limbs.png-235663624182dd4697dc6007526b1981.ctex"]
 
 [params]
 

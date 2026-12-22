@@ -1,10 +1,10 @@
 extends Node2D
-## 畫雞：圖是 tools/draw_bird_pinball_chicken.py 算好的，每一列一個姿勢，每一欄繞著身體多轉 15 度。
+## 畫雞：圖是 tools/draw_bird_chicken.py 算好的，每一列一個姿勢，每一欄繞著身體多轉 15 度。
 ## 第 0 欄是正側面朝右，往後依序是正面、朝左、背面，所以雞轉身時看得到臉、側面和屁股。
 ## 這裡挑一格畫在小畫布上，外面再放大 6 倍、補上外框：在畫面上翻滾和壓扁時像素都是正的。
 
-const SheetTexture := preload("res://features/bird/bird_pinball_chicken.png")
-const TorsoTexture := preload("res://features/bird/bird_pinball_torso.png")
+const SheetTexture := preload("res://features/bird/bird_chicken.png")
+const TorsoTexture := preload("res://features/bird/bird_torso.png")
 
 const CELL_PX: float = 44.0
 const TURNS: int = 24
@@ -18,7 +18,7 @@ var _column: int = 0
 
 ## shape 是在畫面上的翻滾和壓扁；face_rad 是繞著身體轉了多少，取最接近的那一欄。
 func show_shape(shape: Transform2D, face_rad: float) -> void:
-	_shape = Transform2D(0.0, Vector2.ONE * CELL_PX / 2) * shape
+	_shape = Transform2D(0, Vector2.ONE * CELL_PX / 2) * shape
 	_column = posmod(roundi(face_rad * TURNS / TAU), TURNS)
 	queue_redraw()
 

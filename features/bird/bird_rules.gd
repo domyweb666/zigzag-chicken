@@ -1,226 +1,300 @@
 extends RefCounted
-## 規則：鳥一直往右飛，沿著「正在跟的那一段」的斜率飛；點一下就換成下一段的斜率。
-## 每拍沿著鳥自己的方向走固定距離，陡坡往右走得少、緩坡往右走得多。
-## 在轉角挑時機點，碰到管壁就死。晚轉、貼近外側的牆會加分，連續晚轉累積 combo，加得更多。
-## 每秒 60 拍，全整數毫像素。畫面每拍呼叫 step()，其他一律只讀。
+## 規則：按住瞄準、放手射出去，撞碎東西算連擊，被頂端的尖刺追上就死。
+## 每秒 60 拍。慢動作和頓格用「這一拍走幾成」（千分比）來記，所以時間累積起來都是整數。
+## 畫面每拍呼叫 step()，不加底線的欄位給畫面讀，不准改。
 
-enum Action { NONE, TAP }
-enum DeathCause { NONE, WALL_TOP, WALL_BOTTOM }
+enum DeathCause { NONE, SPIKES }
+## 這一拍發生的事，畫面靠它播聲音和特效。
+enum Event { SHOT, IGNITED, KNOCKED, COMBO_DROPPED }
 
+const BirdFlightRules := preload("res://features/bird/bird_flight_rules.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
+const EndlessHash := preload("res://features/endless/endless_hash.gd")
 const EndlessTable := preload("res://features/endless/endless_table.gd")
 
 const TICKS_PER_SEC: int = 60
-const SEED_MAX: int = 0xFFFFFFFF
-# 生成要一直領先鳥一個畫面以上，畫面右邊才不會出現沒牆的空白。
-const GEN_AHEAD_MPX: int = 1500 * BirdSpawn.MPX_PER_PX
-# 晚轉的程度 = 轉完後偏向外側牆多少，千分比，1000 就是貼到牆。
-const LATE_PERMILLE: int = 150
-# combo 照樣往上數，加分到這裡封頂，不然一次長 combo 就把最高分衝到沒人追得上。
-const COMBO_BONUS_MAX: int = 10
+const PERMILLE: int = BirdSpawn.PERMILLE
+# 時間的單位：一拍的千分之一。60 個等於 1 毫秒。
+const PARTS_PER_MS: int = 60
+const PARTS_PER_SEC: int = TICKS_PER_SEC * PERMILLE
+const START_X_PX: float = 540.0
+# 雞平常離畫面頂端這麼遠。每支手機都一樣，尖刺的遠近才一樣，最高分才能互相比。
+const CHICKEN_BELOW_TOP_PX: float = 936.0
+const FIRST_BOX_BELOW_PX: float = 290.0
+# 生成要一直領先畫面頂端這麼多，最長的手機下面才不會出現空白。
+const GEN_AHEAD_PX: float = 2540.0
+# 鏡頭每拍追上目標的比例：每秒追 11 倍，換算成一拍是 1 - e 的 -11/60 次方。
+const CAMERA_CATCH: float = 0.167509
+const SHOT_PX_PER_SEC: float = 2300.0
+const SHOTS_MAX: int = 3
+const REFILL_PARTS: int = 1000 * PARTS_PER_MS
+const SLOW_PERMILLE: int = 150
+# 0.07 秒走完整段慢下來的過程。
+const SLOW_STEP_PERMILLE: int = 238
+# 手指離雞比這個近就分不出是哪個方向，箭頭維持原來的方向。
+const AIM_DEAD_ZONE_PX: float = 70.0
+const AIM_MAX_TICKS: int = 150
+const AIM_STILL_PX_PER_SEC: float = 150.0
+const COMBO_POINTS_MAX: int = 10
+const FOX_POINTS: int = 80
+const CALM_PX_PER_SEC: float = 280.0
+const CALM_PARTS: int = 450 * PARTS_PER_MS
+const FULL_CHARGE: int = 15
+const BURN_PARTS: int = 3000 * PARTS_PER_MS
+# 著火一開始尖刺往上退，退這麼久、每秒退這麼多。最多退到畫面頂端。
+const SPIKE_LIFT_PARTS: int = 400 * PARTS_PER_MS
+const SPIKE_LIFT_PX_PER_SEC: float = 1500.0
+# 尖刺最高只退到畫面頂端下面這麼多：從開局就看得到，不會被畫面外的東西打回來。
+const SPIKE_SHOWN_PX: float = 70.0
+# 剛射出去就撞到尖刺，手上還有羽毛就只被打回來：往上射失手不該直接死。
+const RESCUE_PARTS: int = 600 * PARTS_PER_MS
+# 打回來之後的一小段時間，從腳下的平台彈上去再碰到尖刺也不算死，不然等於沒救。
+const KNOCK_GRACE_PARTS: int = 500 * PARTS_PER_MS
+const KNOCK_PX_PER_SEC: float = 1500.0
+# 照試玩版實際停的拍數。設定寫 0.05 秒和 0.1 秒，但小數誤差讓它各多停一拍，多米認可的是這個手感。
+const HIT_STOP_TICKS: int = 4
+const FOX_STOP_TICKS: int = 7
+# 一口氣貫穿一排箱子時，後面幾個頓短一點，不然會覺得卡。
+const CHAIN_STOP_TICKS: int = 2
+const CHAIN_TICKS: int = 9
 
-var _table: EndlessTable
-var _run_seed: int = 0
-var _tick: int = 0
-var _bird_x_mpx: int = 0
-var _bird_y_mpx: int = BirdSpawn.FIELD_MID_MPX
-var _follow_index: int = 0
+var ball: BirdFlightRules.Ball = BirdFlightRules.Ball.new()
+var well: BirdSpawn
+var flight: BirdFlightRules
+var camera_y_px: float = 0.0
+var spike_y_px: float = SPIKE_SHOWN_PX
+var pace_permille: int = PERMILLE
+# 箭頭的方向，長度是 1。
+var aim_x: float = 0.0
+var aim_y: float = 1.0
+var aim_ticks: int = 0
+var is_aiming: bool = false
+var shots: int = SHOTS_MAX
+var score: int = 0
+var combo: int = 0
+var charge: int = 0
+var burn_parts: int = 0
+# 這一拍實際走了幾成，頓格時是 0。
+var _moved_permille: int = 0
+var _played_parts: int = 0
+var _hit_stop_ticks: int = 0
+var _since_smash_ticks: int = CHAIN_TICKS
+var _events: Dictionary[int, bool] = {}
 var _death_cause: int = DeathCause.NONE
-var _segment_index: int = 0
-var _bonus_points: int = 0
-var _combo: int = 0
-var _last_turn_error_ms: int = 0
-# 第 j 個轉折點，以及從它出發那一段（j 到 j+1）的斜率與速度。
-var _node_pos_mpx: PackedInt64Array = PackedInt64Array()
-var _node_center_mpx: PackedInt64Array = PackedInt64Array()
-var _node_half_mpx: PackedInt64Array = PackedInt64Array()
-var _seg_slope_permille: PackedInt64Array = PackedInt64Array()
-var _seg_speed_px: PackedInt64Array = PackedInt64Array()
-var _seg_hypot_per_million: PackedInt64Array = PackedInt64Array()
+var _was_held: bool = false
+var _is_pressing: bool = false
+var _refill_parts: int = 0
+var _since_shot_parts: int = RESCUE_PARTS
+var _since_knock_parts: int = KNOCK_GRACE_PARTS
+var _calm_parts: int = 0
+# 射出去之後撞到的才給分；沒射過、或慢到連擊歸零之後，都要再射一次才重新開始。
+var _is_scoring: bool = false
 
 
 func _init(table: EndlessTable, run_seed: int) -> void:
-	if run_seed < 0 or run_seed > SEED_MAX:
-		push_error("bird_rules：seed 要在 0 到 %d 之間，收到 %d，改用 0" % [SEED_MAX, run_seed])
-		run_seed = 0
-	_table = table
-	_run_seed = run_seed
-	var start_node: PackedInt64Array = BirdSpawn.calc_start_node(table)
-	_node_pos_mpx.append(start_node[BirdSpawn.NodeField.POS])
-	_node_center_mpx.append(start_node[BirdSpawn.NodeField.CENTER])
-	_node_half_mpx.append(start_node[BirdSpawn.NodeField.HALF])
-	_ensure_generated(GEN_AHEAD_MPX)
+	ball.at_x_px = START_X_PX
+	ball.at_y_px = CHICKEN_BELOW_TOP_PX
+	well = BirdSpawn.new(table, run_seed, CHICKEN_BELOW_TOP_PX + FIRST_BOX_BELOW_PX)
+	flight = BirdFlightRules.new(well)
+	well.fill_to(camera_y_px + GEN_AHEAD_PX)
 
 
-func step(action: int) -> void:
-	if _death_cause != DeathCause.NONE:
+## 手指的位置是井裡的座標，沒按著的時候不會用到。
+func step(is_held: bool, finger_x_px: int, finger_y_px: int) -> void:
+	if is_over():
 		return
-	_tick += 1
-	# 點太多下會跟到還沒到的段，那是玩家的失誤，照樣讓他撞牆；只擋住超過已生成的範圍。
-	if action == Action.TAP and _follow_index + 1 < _seg_slope_permille.size():
-		_last_turn_error_ms = _calc_turn_error_ms()
-		# 第 n 次連續晚轉加 n 分，有一次沒晚轉就從頭數。
-		_combo = _combo + 1 if _is_late_turn() else 0
-		_bonus_points += mini(_combo, COMBO_BONUS_MAX)
-		_follow_index += 1
-	var along_mpx: int = _seg_speed_px[_segment_index] * BirdSpawn.MPX_PER_PX / TICKS_PER_SEC
-	var step_mpx: int = along_mpx * BirdSpawn.PER_MILLION / _seg_hypot_per_million[_follow_index]
-	_bird_x_mpx += step_mpx
-	_bird_y_mpx += step_mpx * _seg_slope_permille[_follow_index] / BirdSpawn.PERMILLE
-	_ensure_generated(_bird_x_mpx + GEN_AHEAD_MPX)
-	while _node_pos_mpx[_segment_index + 1] <= _bird_x_mpx:
-		_segment_index += 1
-	var center_mpx: int = _calc_center_at(_bird_x_mpx)
-	var half_mpx: int = _calc_half_at(_bird_x_mpx)
-	if _bird_y_mpx < center_mpx - half_mpx:
-		_death_cause = DeathCause.WALL_TOP
-	elif _bird_y_mpx > center_mpx + half_mpx:
-		_death_cause = DeathCause.WALL_BOTTOM
+	_events.clear()
+	_take_finger(is_held, finger_x_px, finger_y_px)
+	_set_pace()
+	_fly()
+	_update_aim(1, finger_x_px, finger_y_px)
+	_update_pressure()
+	camera_y_px += maxf((ball.at_y_px - CHICKEN_BELOW_TOP_PX - camera_y_px) * CAMERA_CATCH, 0.0)
+	well.move_foxes(get_sim_sec(), camera_y_px)
+	_move_spikes()
+	if ball.at_y_px - BirdFlightRules.BALL_RADIUS_PX < spike_y_px:
+		_touch_spikes()
+	well.fill_to(camera_y_px + GEN_AHEAD_PX)
 
 
 func is_over() -> bool:
 	return _death_cause != DeathCause.NONE
 
 
-func get_tick() -> int:
-	return _tick
-
-
-func get_seed() -> int:
-	return _run_seed
-
-
-func get_revision() -> int:
-	return _table.get_revision()
-
-
-## 分數 = 鳥已經飛過幾個轉角。第 0 段是起飛跑道，不算。
-func get_progress() -> int:
-	return _segment_index
-
-
-## 記分板上的分數：過一個轉角 1 分，晚轉再加。
-func get_score() -> int:
-	return _segment_index + _bonus_points
-
-
-## 到最近一次轉向為止連續晚轉幾次，0 代表剛才那次不算晚。
-func get_combo() -> int:
-	return _combo
-
-
-## 撞牆是因為點早還是點晚，差幾毫秒。負的是太早，正的是太晚。
-func get_death_error_ms() -> int:
-	if _follow_index < _segment_index:
-		return _calc_turn_error_ms()
-	return _last_turn_error_ms
-
-
 func get_death_cause() -> int:
 	return _death_cause
 
 
-func get_segment_index() -> int:
-	return _segment_index
+## 往下掉到第幾排。
+func get_progress() -> int:
+	return maxi(floori(ball.at_y_px / BirdSpawn.CELL_PX) - well.get_first_row(), 0)
 
 
-func get_bird_x_mpx() -> int:
-	return _bird_x_mpx
+func write_hash(writer: EndlessHash) -> void:
+	writer.put_ints([score, combo, charge, burn_parts, shots, pace_permille, _death_cause])
+	writer.put_ints([_played_parts, _hit_stop_ticks, _since_smash_ticks, _refill_parts, aim_ticks])
+	writer.put_ints([_since_shot_parts, _since_knock_parts, _calm_parts, _moved_permille])
+	writer.put_ints([int(is_aiming), int(_was_held), int(_is_pressing), int(_is_scoring)])
+	writer.put_floats([camera_y_px, spike_y_px, aim_x, aim_y])
+	ball.write_hash(writer)
+	well.write_hash(writer)
 
 
-func get_bird_y_mpx() -> int:
-	return _bird_y_mpx
+func has_event(event: int) -> bool:
+	return _events.has(event)
 
 
-func get_bird_slope_permille() -> int:
-	return _seg_slope_permille[_follow_index]
+## 這一拍在井裡走了幾秒。慢動作時比較短，頓格時是 0。
+func get_sim_sec() -> float:
+	return float(_moved_permille) / PARTS_PER_SEC
 
 
-func get_follow_index() -> int:
-	return _follow_index
+func _take_finger(is_held: bool, finger_x_px: int, finger_y_px: int) -> void:
+	if is_held and not _was_held:
+		_is_pressing = true
+		_update_aim(0, finger_x_px, finger_y_px)
+	elif not is_held:
+		_is_pressing = false
+		if is_aiming:
+			_shoot()
+	_was_held = is_held
 
 
-func get_node_count() -> int:
-	return _node_pos_mpx.size()
+func _set_pace() -> void:
+	var change: int = (SLOW_PERMILLE if is_aiming else PERMILLE) - pace_permille
+	pace_permille += clampi(change, -SLOW_STEP_PERMILLE, SLOW_STEP_PERMILLE)
+	_moved_permille = 0 if _hit_stop_ticks > 0 else pace_permille
+	_hit_stop_ticks = maxi(_hit_stop_ticks - 1, 0)
+	_since_smash_ticks += 1
+	_played_parts += _moved_permille
 
 
-func get_node_pos_mpx(node_index: int) -> int:
-	return _node_pos_mpx[node_index]
+func _fly() -> void:
+	if burn_parts > 0:
+		burn_parts = maxi(burn_parts - _moved_permille, 0)
+		charge = charge if burn_parts > 0 else 0
+	ball.is_burning = burn_parts > 0
+	flight.advance(ball, get_sim_sec())
+	for hit: BirdFlightRules.Hit in ball.hits:
+		_take_hit(hit)
 
 
-func get_node_center_mpx(node_index: int) -> int:
-	return _node_center_mpx[node_index]
+func _take_hit(hit: BirdFlightRules.Hit) -> void:
+	var is_fresh: bool = well.take_hit(hit.cell, hit.kind)
+	if hit.kind == BirdSpawn.Kind.PLATFORM:
+		# 連射不會斷連擊，踩到平台才斷：平台要躲，一直射才會比放著看划算。
+		_drop_combo()
+	if hit.kind == BirdSpawn.Kind.PLATFORM or not is_fresh:
+		return
+	_calm_parts = 0
+	var is_fox: bool = hit.kind == BirdSpawn.Kind.FOX
+	shots = SHOTS_MAX if is_fox or hit.kind == BirdSpawn.Kind.CORN else mini(shots + 1, SHOTS_MAX)
+	if _is_scoring:
+		combo += 1
+		hit.points = mini(combo, COMBO_POINTS_MAX) + (FOX_POINTS if is_fox else 0)
+		score += hit.points
+		_add_charge()
+	hit.combo = combo
+	hit.score = score
+	if not is_fox and hit.kind != BirdSpawn.Kind.BOX:
+		return
+	_hit_stop_ticks = CHAIN_STOP_TICKS if _since_smash_ticks < CHAIN_TICKS else HIT_STOP_TICKS
+	_hit_stop_ticks = FOX_STOP_TICKS if is_fox else _hit_stop_ticks
+	_since_smash_ticks = 0
 
 
-func get_node_half_mpx(node_index: int) -> int:
-	return _node_half_mpx[node_index]
+func _add_charge() -> void:
+	if burn_parts > 0:
+		return
+	charge += 1
+	if charge >= FULL_CHARGE:
+		burn_parts = BURN_PARTS
+		_events[Event.IGNITED] = true
 
 
-## 中線在 x 的位置，兩個轉折點之間整數線性內插。x 必須落在已生成的範圍裡。
-func _calc_center_at(at_x_mpx: int) -> int:
-	return _interpolate(_node_center_mpx, at_x_mpx)
+## 著火時不斷連擊。
+func _drop_combo() -> void:
+	if combo > 0 and burn_parts == 0:
+		combo = 0
+		charge = 0
+		_events[Event.COMBO_DROPPED] = true
 
 
-func _calc_half_at(at_x_mpx: int) -> int:
-	return _interpolate(_node_half_mpx, at_x_mpx)
+## 手指沒動、雞在動，方向也會變，所以每一拍都要重算。按太久會自動射出去。
+func _update_aim(ticks: int, finger_x_px: int, finger_y_px: int) -> void:
+	if _is_pressing and not is_aiming and shots > 0:
+		is_aiming = true
+		aim_ticks = 0
+		# 手指直接按在雞身上時，先用現在飛的方向；幾乎停著就往正下方，往上會撞尖刺。
+		aim_x = 0.0
+		aim_y = 1.0
+		if ball.get_speed() >= AIM_STILL_PX_PER_SEC:
+			aim_x = ball.vx / ball.get_speed()
+			aim_y = ball.vy / ball.get_speed()
+	if not is_aiming:
+		return
+	var to_x: float = finger_x_px - ball.at_x_px
+	var to_y: float = finger_y_px - ball.at_y_px
+	var to_px: float = sqrt(to_x * to_x + to_y * to_y)
+	if to_px > AIM_DEAD_ZONE_PX:
+		aim_x = to_x / to_px
+		aim_y = to_y / to_px
+	aim_ticks += ticks
+	if aim_ticks >= AIM_MAX_TICKS:
+		_shoot()
 
 
-## 現在才轉的話，比「剛好轉到下一段中線」晚了幾毫秒；負的是還太早。
-func _calc_turn_error_ms() -> int:
-	var slope_change: int = absi(_calc_slope_change())
-	if slope_change == 0:
-		return 0
-	var along_mpx: int = _seg_speed_px[_segment_index] * BirdSpawn.MPX_PER_PX
-	var forward_mpx_per_sec: int = (
-		along_mpx * BirdSpawn.PER_MILLION / _seg_hypot_per_million[_follow_index]
-	)
-	var closing_mpx_per_sec: int = forward_mpx_per_sec * slope_change / BirdSpawn.PERMILLE
-	return _calc_late_offset_mpx() * BirdSpawn.MS_PER_SEC / closing_mpx_per_sec
+func _shoot() -> void:
+	is_aiming = false
+	_is_pressing = false
+	shots -= 1
+	_refill_parts = 0
+	_is_scoring = true
+	_since_shot_parts = 0
+	ball.launch(aim_x * SHOT_PX_PER_SEC, aim_y * SHOT_PX_PER_SEC)
+	pace_permille = PERMILLE
+	_hit_stop_ticks = 0
+	_events[Event.SHOT] = true
 
 
-func _is_late_turn() -> bool:
-	var half_mpx: int = _node_half_mpx[_follow_index + 1]
-	return _calc_late_offset_mpx() * BirdSpawn.PERMILLE >= half_mpx * LATE_PERMILLE
+func _update_pressure() -> void:
+	_since_shot_parts += _moved_permille
+	_since_knock_parts += _moved_permille
+	_calm_parts = _calm_parts + _moved_permille if ball.get_speed() < CALM_PX_PER_SEC else 0
+	if _calm_parts > CALM_PARTS:
+		_is_scoring = false
+		_drop_combo()
+	_refill_parts = _refill_parts + _moved_permille if shots == 0 else 0
+	if _refill_parts >= REFILL_PARTS:
+		shots = 1
 
 
-func _calc_slope_change() -> int:
-	return _seg_slope_permille[_follow_index] - _seg_slope_permille[_follow_index + 1]
+## 尖刺往下壓，越壓越快；畫面往下跑時最多落後到畫面頂端。
+func _move_spikes() -> void:
+	var speed: float = well.calc_spike_speed(_played_parts, PARTS_PER_SEC)
+	if burn_parts > BURN_PARTS - SPIKE_LIFT_PARTS:
+		speed -= SPIKE_LIFT_PX_PER_SEC
+	spike_y_px = maxf(spike_y_px + speed * get_sim_sec(), camera_y_px + SPIKE_SHOWN_PX)
 
 
-# 現在的位置離「下一段的中線」多遠。正的代表已經飛過頭、偏向轉角外側，負的代表還沒到。
-func _calc_late_offset_mpx() -> int:
-	var next_node: int = _follow_index + 1
-	var forward_mpx: int = _bird_x_mpx - _node_pos_mpx[next_node]
-	var line_y_mpx: int = (
-		_node_center_mpx[next_node]
-		+ forward_mpx * _seg_slope_permille[next_node] / BirdSpawn.PERMILLE
-	)
-	return (_bird_y_mpx - line_y_mpx) * signi(_calc_slope_change())
+func _touch_spikes() -> void:
+	if _since_knock_parts < KNOCK_GRACE_PARTS:
+		ball.vy = absf(ball.vy)
+	elif _since_shot_parts < RESCUE_PARTS and shots > 0:
+		_knock_down()
+	else:
+		is_aiming = false
+		_death_cause = DeathCause.SPIKES
 
 
-func _interpolate(values: PackedInt64Array, at_x_mpx: int) -> int:
-	var index: int = _segment_index
-	while index > 0 and _node_pos_mpx[index] > at_x_mpx:
-		index -= 1
-	while _node_pos_mpx[index + 1] <= at_x_mpx:
-		index += 1
-	var span_mpx: int = _node_pos_mpx[index + 1] - _node_pos_mpx[index]
-	var rise: int = values[index + 1] - values[index]
-	return values[index] + rise * (at_x_mpx - _node_pos_mpx[index]) / span_mpx
-
-
-func _ensure_generated(until_x_mpx: int) -> void:
-	while _node_pos_mpx[_node_pos_mpx.size() - 1] < until_x_mpx:
-		var prev: int = _node_pos_mpx.size() - 1
-		var prev_slope: int = 0 if prev == 0 else _seg_slope_permille[prev - 1]
-		var made: PackedInt64Array = BirdSpawn.make_node(
-			_table, _run_seed, prev + 1, _node_pos_mpx[prev], _node_center_mpx[prev], prev_slope
-		)
-		_node_pos_mpx.append(made[BirdSpawn.NodeField.POS])
-		_node_center_mpx.append(made[BirdSpawn.NodeField.CENTER])
-		_node_half_mpx.append(made[BirdSpawn.NodeField.HALF])
-		_seg_slope_permille.append(made[BirdSpawn.NodeField.SLOPE])
-		_seg_speed_px.append(made[BirdSpawn.NodeField.SPEED])
-		_seg_hypot_per_million.append(
-			BirdSpawn.calc_hypot_per_million(made[BirdSpawn.NodeField.SLOPE])
-		)
+## 被尖刺打回來：羽毛全掉光，所以下一次再撞到就會死，不會卡在尖刺裡一直觸發。
+func _knock_down() -> void:
+	is_aiming = false
+	_is_pressing = false
+	shots = 0
+	_since_shot_parts = RESCUE_PARTS
+	_since_knock_parts = 0
+	_is_scoring = false
+	_drop_combo()
+	ball.knock_down(spike_y_px, KNOCK_PX_PER_SEC)
+	_events[Event.KNOCKED] = true

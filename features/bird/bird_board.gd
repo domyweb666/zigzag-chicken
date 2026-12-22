@@ -1,13 +1,10 @@
 extends Control
-## 記分板：填分數與死因、從下面滑上來。停好之後點畫面任何地方都能重來，由畫面收點擊。
+## 記分板：填分數、從下面滑上來。停好之後點畫面任何地方都能重來，由畫面收點擊。
 
 signal settled
 
 const BOARD_SLIDE_SEC: float = 0.25
 const BOARD_SLIDE_FROM_PX: float = 1400.0
-const MS_PER_SEC: float = 1000.0
-const TEXT_TOO_EARLY: String = "早了 %.2f 秒"
-const TEXT_TOO_LATE: String = "晚了 %.2f 秒"
 
 var _board_rest_y: float = 0.0
 var _is_settled: bool = false
@@ -16,7 +13,6 @@ var _is_settled: bool = false
 @onready var _score_value: Label = %ScoreValue
 @onready var _best_value: Label = %BestValue
 @onready var _new_tag: Control = %NewTag
-@onready var _death_label: Label = %GameOverLabel
 @onready var _board_sound: AudioStreamPlayer = %BoardSound
 @onready var _record_sound: AudioStreamPlayer = %RecordSound
 
@@ -27,11 +23,6 @@ func _ready() -> void:
 
 func is_settled() -> bool:
 	return _is_settled
-
-
-func fill_death(error_ms: int) -> void:
-	var template: String = TEXT_TOO_EARLY if error_ms < 0 else TEXT_TOO_LATE
-	_death_label.text = template % (absi(error_ms) / MS_PER_SEC)
 
 
 func fill_score(score: int, best_score: int, is_new_best: bool) -> void:

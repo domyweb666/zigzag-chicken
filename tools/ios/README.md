@@ -12,7 +12,7 @@
 ## 二、在 App Store Connect 建 app 記錄
 
 1. 開 https://appstoreconnect.apple.com/apps ，按「+」、New App，勾 iOS。
-2. Name 填 `折線雞`，被用掉了就換一個，上架前還能改。
+2. Name 填 `彈珠雞`，被用掉了就換一個，上架前還能改。
 3. Primary Language 選 Chinese (Traditional)，Bundle ID 選 `org.domyweb.zigzagchicken`。
 4. SKU 填 `chicken-ios`，User Access 選 Full Access，Create。
 5. 類別選遊戲，不要勾兒童類別。

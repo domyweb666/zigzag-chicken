@@ -1,0 +1,42 @@
+{
+  "digest": "d2da17fe4840769f",
+  "seeds": [
+    9,
+    26,
+    41
+  ],
+  "config": {
+    "schema": "difficulty/1",
+    "revision": 14,
+    "knobs": {
+      "spike_px_per_sec": [
+        0,
+        150,
+        75,
+        900
+      ],
+      "middle_permille": [
+        2,
+        0,
+        62,
+        1000
+      ],
+      "hard_permille": [
+        38,
+        0,
+        98,
+        1000
+      ],
+      "gap_rows": [
+        32,
+        3,
+        33,
+        2,
+        77,
+        2,
+        78,
+        1
+      ]
+    }
+  }
+}

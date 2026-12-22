@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c76evv5u41jie"
-path="res://.godot/imported/bird_ragdoll.png-358d57a9443319f9709ede1156133471.ctex"
+uid="uid://dws3cryj0fa5s"
+path="res://.godot/imported/bird_things.png-b2218ea17376d32dd95546d87720c8a9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://features/bird/bird_ragdoll.png"
-dest_files=["res://.godot/imported/bird_ragdoll.png-358d57a9443319f9709ede1156133471.ctex"]
+source_file="res://features/bird/bird_things.png"
+dest_files=["res://.godot/imported/bird_things.png-b2218ea17376d32dd95546d87720c8a9.ctex"]
 
 [params]
 

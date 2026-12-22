@@ -3,14 +3,15 @@ extends RefCounted
 ## 存檔的時機只有一個：一局結算後，畫面呼叫 submit_score()。
 ## 檔案壞掉、被改成奇怪的數字、讀不到、寫不進去，最高分一律回到 0，並把要給玩家看的提示放在 get_problem()。
 
-# 試玩版在手機上跟折線雞是同一個 App，用另一個檔名才不會蓋掉折線雞的最高分。
-const SAVE_PATH: String = "user://best_score_pinball.json"
+const SAVE_PATH: String = "user://best_score.json"
 # 先寫到暫存檔再換名字：寫到一半當機時，舊的存檔還完整，不會留下半個檔案。
-const TEMP_PATH: String = "user://best_score_pinball.json.tmp"
-const FORMAT_VERSION: int = 1
+const TEMP_PATH: String = "user://best_score.json.tmp"
+const FORMAT_VERSION: int = 2
+# 第 1 版存的是折線雞的最高分，跟彈珠雞的分數不能比，讀到就安靜地從 0 開始（多米 2026-12-23 核准）。
+const ZIGZAG_FORMAT_VERSION: int = 1
 const KEY_FORMAT: String = "format"
 const KEY_BEST: String = "best_score"
-# 一局要穿過一百萬個轉角得連飛好幾天，超過這個數字只可能是檔案被改過。
+# 一局要連玩好幾個小時才到得了一百萬分，超過這個數字只可能是檔案被改過。
 const BEST_SCORE_MAX: int = 1000000
 const PROBLEM_BROKEN: String = "最高分的存檔壞掉了，從 0 重新算"
 const PROBLEM_WRITE: String = "最高分存不進去，這次的紀錄沒有留下來"
@@ -74,7 +75,7 @@ func _load_best() -> void:
 	_best_score = best_score
 
 
-## 格式不對回傳 -1。
+## 格式不對回傳 -1，折線雞的舊存檔回傳 0。
 func _read_best(saved: Dictionary) -> int:
 	if not saved.has(KEY_FORMAT) or not saved.has(KEY_BEST):
 		return -1
@@ -82,6 +83,8 @@ func _read_best(saved: Dictionary) -> int:
 		return -1
 	var format_number: float = saved[KEY_FORMAT]
 	var best_number: float = saved[KEY_BEST]
+	if int(format_number) == ZIGZAG_FORMAT_VERSION:
+		return 0
 	if int(format_number) != FORMAT_VERSION:
 		return -1
 	if best_number < 0 or best_number > BEST_SCORE_MAX:

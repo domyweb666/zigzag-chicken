@@ -1,7 +1,7 @@
 extends Node
-## 雞的表情和姿勢：看現在的狀況挑圖上的哪一列。打轉和壓扁在 bird_pinball_chicken.gd，這裡不管。
+## 雞的表情和姿勢：看現在的狀況挑圖上的哪一列。打轉和壓扁在 bird_chicken.gd，這裡不管。
 
-# 順序就是 tools/draw_bird_pinball_chicken.py 的 ROWS。會拍翅膀的每種連續三列：翅膀往上、平舉、往下。
+# 順序就是 tools/draw_bird_chicken.py 的 ROWS。會拍翅膀的每種連續三列：翅膀往上、平舉、往下。
 enum Row {
 	STAND,
 	BLINK,
@@ -28,8 +28,8 @@ enum Row {
 }
 enum Mood { HOVER, REST, FALL, AIM, DASH, SCARED, EXCITED }
 
-const Body := preload("res://features/bird/bird_pinball_body.gd")
-const Field := preload("res://features/bird/bird_pinball_field.gd")
+const BirdBody := preload("res://features/bird/bird_body.gd")
+const BirdFlightRules := preload("res://features/bird/bird_flight_rules.gd")
 
 const OUCH_SEC: float = 0.22
 const CHEW_SEC: float = 0.7
@@ -45,8 +45,8 @@ const SCARED_FLAPS_PER_SEC: float = 8.0
 # 站著的時候整隻往上提，腳才會踩在草上，不會陷進土裡。
 const STAND_LIFT_PX: float = 26.0
 const LIFT_PX_PER_SEC: float = 260.0
-const REST_SPEED_PX: float = 150.0
-const FALL_SPEED_PX: float = 300.0
+const REST_PX_PER_SEC: float = 150.0
+const FALL_PX_PER_SEC: float = 300.0
 const SCARED_GAP_PX: float = 420.0
 const EXCITED_COMBO: int = 8
 const MOOD_ROWS: Dictionary[int, int] = {
@@ -71,7 +71,7 @@ var _react_row: int = Row.STAND
 var _react_sec: float = 0.0
 var _lift_px: float = 0.0
 
-@onready var _body: Body = %Body
+@onready var _body: BirdBody = %Body
 
 
 ## 一下子的反應（撞到、吃到、頭昏），時間到就回到原本的表情。
@@ -87,13 +87,13 @@ func react(row: int, seconds: float) -> void:
 func pick_mood(velocity: Vector2, combo: int, spike_gap_px: float) -> int:
 	if combo >= EXCITED_COMBO:
 		return Mood.EXCITED
-	if velocity.length() > Field.PLOW_SPEED_PX:
+	if velocity.length() > BirdFlightRules.PLOW_PX_PER_SEC:
 		return Mood.DASH
 	if spike_gap_px < SCARED_GAP_PX:
 		return Mood.SCARED
-	if velocity.length() < REST_SPEED_PX:
+	if velocity.length() < REST_PX_PER_SEC:
 		return Mood.REST
-	return Mood.FALL if velocity.y > FALL_SPEED_PX else Mood.HOVER
+	return Mood.FALL if velocity.y > FALL_PX_PER_SEC else Mood.HOVER
 
 
 func show_mood(mood: int, delta: float) -> void:
