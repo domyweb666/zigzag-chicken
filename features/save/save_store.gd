@@ -3,9 +3,10 @@ extends RefCounted
 ## 存檔的時機只有一個：一局結算後，畫面呼叫 submit_score()。
 ## 檔案壞掉、被改成奇怪的數字、讀不到、寫不進去，最高分一律回到 0，並把要給玩家看的提示放在 get_problem()。
 
-const SAVE_PATH: String = "user://best_score.json"
+# 試玩版在手機上跟折線雞是同一個 App，用另一個檔名才不會蓋掉折線雞的最高分。
+const SAVE_PATH: String = "user://best_score_pinball.json"
 # 先寫到暫存檔再換名字：寫到一半當機時，舊的存檔還完整，不會留下半個檔案。
-const TEMP_PATH: String = "user://best_score.json.tmp"
+const TEMP_PATH: String = "user://best_score_pinball.json.tmp"
 const FORMAT_VERSION: int = 1
 const KEY_FORMAT: String = "format"
 const KEY_BEST: String = "best_score"

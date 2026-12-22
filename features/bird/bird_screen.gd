@@ -5,18 +5,22 @@ enum Phase { READY, PLAYING, DEAD, BROKEN }
 
 const AdsPlayer := preload("res://features/ads/ads_player.gd")
 const BirdBoard := preload("res://features/bird/bird_board.gd")
+const BirdHud := preload("res://features/bird/bird_hud.gd")
+const BirdRagdoll := preload("res://features/bird/bird_ragdoll.gd")
 const BirdRules := preload("res://features/bird/bird_rules.gd")
+const BirdSky := preload("res://features/bird/bird_sky.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
-const CloudTexture := preload("res://features/bird/bird_cloud.png")
 const DifficultyJson := preload("res://features/bird/bird.json")
 const EndlessReader := preload("res://features/endless/endless_reader.gd")
 const EndlessTable := preload("res://features/endless/endless_table.gd")
 const SaveStore := preload("res://features/save/save_store.gd")
 
 const MPX_PER_PX: float = 1000.0
-const BIRD_SCREEN_X_PX: float = 240.0
+const BIRD_SCREEN_X_PX: float = 180.0
 const SCREEN_WIDTH_PX: float = 1080.0
-# 鳥左邊要留幾段轉折點：硬下限下一段最短約 350 px，鳥左邊 240 px，往回 3 段一定蓋得到畫面左緣。
+# 雞和路線一起放大，規則不變。1.25 倍時前方剛好看得到 600 ms，再大來不及看。短螢幕放不下就縮小。
+const ZOOM_MAX: float = 1.25
+# 鳥左邊要留幾段轉折點：硬下限下一段最短約 150 px，鳥左邊最多 180 px，往回 3 段一定蓋得到畫面左緣。
 const NODES_BEHIND_BIRD: int = 3
 const DRAW_MARGIN_PX: float = 160.0
 # 牆的多邊形往畫面外延伸夠遠，手機再長也看不到邊。
@@ -26,21 +30,13 @@ const FLAP_FRAME_COUNT: int = 8
 # 雞只歪到路線角度的七成：像素圖歪到 45 度會糊成一團，軌跡線才是真正的角度。
 const TILT_SHARE: float = 0.7
 const PERMILLE: float = 1000.0
-# 撞牆後晚一點才跳記分板，死前狂點的那幾下才不會按到「再玩一次」。
-const SCOREBOARD_DELAY_SEC: float = 0.5
+# 撞牆後晚一點才跳記分板：先看得到雞彈開，死前狂點的那幾下也不會直接重來。
+const SCOREBOARD_DELAY_SEC: float = 0.7
 # 全螢幕廣告整片都能點，要等更久，死前狂點的那幾下才不會按到廣告。
 const AD_DELAY_SEC: float = 1.0
 const FINGER_TICKS_PER_FRAME: int = 20
 const FINGER_FRAME_COUNT: int = 2
 const DEATH_FLASH_SEC: float = 0.25
-const DEATH_TINT: Color = Color(1.0, 0.45, 0.45)
-# 雲少、飄得慢：鳥往右的速度每次轉彎都會變，雲跟得太緊會一頓一頓的。
-const CLOUD_COUNT: int = 3
-const CLOUD_PARALLAX: float = 0.1
-const CLOUD_SCALE: float = 6.0
-const CLOUD_TOP_PX: float = 120.0
-const CLOUD_BOTTOM_PX: float = 1800.0
-const CLOUD_SPAN_PX: float = 1400.0
 # 撞牆要像真的狠狠撞上：手機用最大力道震一下，畫面左右猛甩，越甩越小，記分板跳出來前停。
 const CRASH_VIBRATE_MS: int = 350
 const CRASH_VIBRATE_STRENGTH: float = 1.0
@@ -50,10 +46,13 @@ const TURN_VIBRATE_STRENGTH: float = 0.3
 const SHAKE_START_PX: float = 110.0
 const SHAKE_STEPS: int = 12
 const SHAKE_STEP_SEC: float = 0.035
+# 連續晚轉的音一次爬一階（大調音階，單位半音），爬到頂就停在最高音，再高會刺耳。
+const COMBO_SEMITONES: PackedInt32Array = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16]
+const SEMITONES_PER_OCTAVE: float = 12.0
 const HINT_BROKEN: String = "難度表壞掉了，遊戲先停住：\n\n%s"
 
-# 按「再玩一次」會重載場景，靜態變數不會跟著重來：記得標題秀過了、音樂播到第幾秒。
-static var _has_shown_title: bool = false
+# 重來會重載場景，靜態變數不會跟著重來：記得是不是重來的、音樂播到第幾秒。
+static var _is_retry: bool = false
 static var _music_sec: float = 0.0
 
 var _rules: BirdRules
@@ -61,9 +60,9 @@ var _store: SaveStore
 var _phase: int = Phase.READY
 var _is_tap_pending: bool = false
 var _idle_tick: int = 0
-var _cloud_base_x: PackedFloat32Array = PackedFloat32Array()
+var _zoom: float = ZOOM_MAX
 
-@onready var _sky: Node2D = %Sky
+@onready var _sky: BirdSky = %Sky
 @onready var _world: Node2D = %World
 @onready var _top_wall: Polygon2D = %TopWall
 @onready var _bottom_wall: Polygon2D = %BottomWall
@@ -71,18 +70,19 @@ var _cloud_base_x: PackedFloat32Array = PackedFloat32Array()
 @onready var _bottom_edge: Line2D = %BottomEdge
 @onready var _trail: Line2D = %Trail
 @onready var _bird: Sprite2D = %Bird
-@onready var _score_label: Label = %ScoreLabel
+@onready var _ragdoll: BirdRagdoll = %Ragdoll
+@onready var _hud: BirdHud = %FlightHud
 @onready var _hint_label: Label = %HintLabel
 @onready var _flash: ColorRect = %Flash
 @onready var _save_notice: Label = %SaveNotice
 @onready var _ready_group: Control = %ReadyGroup
-@onready var _logo: Control = %Logo
 @onready var _finger: Sprite2D = %Finger
 @onready var _board: BirdBoard = %GameOverGroup
 @onready var _music: AudioStreamPlayer = %Music
 @onready var _button_sound: AudioStreamPlayer = %ButtonSound
 @onready var _start_sound: AudioStreamPlayer = %StartSound
 @onready var _turn_sound: AudioStreamPlayer = %TurnSound
+@onready var _combo_sound: AudioStreamPlayer = %ComboSound
 @onready var _crash_sound: AudioStreamPlayer = %CrashSound
 
 
@@ -102,20 +102,26 @@ func _ready() -> void:
 		return
 	# seed 由畫面用引擎的全域亂數產生，再交給規則；這是全域亂數在邏輯上唯一做的事。
 	_rules = BirdRules.new(table, randi())
-	_make_clouds()
+	var field_top_px: float = BirdSpawn.FIELD_TOP_MPX / MPX_PER_PX
+	var field_height_px: float = BirdSpawn.FIELD_BOTTOM_MPX / MPX_PER_PX - field_top_px
+	var screen_top_px: float = field_top_px + _hud.offset_top
+	_zoom = minf(ZOOM_MAX, (get_viewport_rect().size.y - screen_top_px) / field_height_px)
+	_world.scale = Vector2(_zoom, _zoom)
+	_world.position.y = screen_top_px - field_top_px * _zoom
 	var bird_pos: Vector2 = _calc_bird_px()
 	_trail.add_point(bird_pos)
 	_trail.add_point(bird_pos)
 	_store = SaveStore.new()
 	_show_save_notice()
-	_logo.visible = not _has_shown_title
-	_button_sound.playing = _has_shown_title
 	_music.play(_music_sec)
-	_has_shown_title = true
-	_board.retry_pressed.connect(_on_retry_pressed)
 	_board.settled.connect(_on_board_settled)
 	AdsPlayer.start()
 	_redraw()
+	# 重來直接起飛，不再停在準備畫面等第二下。
+	if _is_retry:
+		_is_retry = false
+		_button_sound.play()
+		_take_off()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -123,14 +129,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if touch == null or not touch.pressed:
 		return
 	if _phase == Phase.READY:
-		_phase = Phase.PLAYING
-		_ready_group.visible = false
-		_save_notice.visible = false
-		_score_label.visible = true
 		_start_sound.play()
+		_take_off()
+	elif _phase == Phase.DEAD and _board.is_settled():
+		_restart()
 	elif _phase == Phase.PLAYING:
 		# 兩拍之間點的也算數：先記下來，下一拍交給規則。
 		_is_tap_pending = true
+
+
+func _take_off() -> void:
+	_phase = Phase.PLAYING
+	_ready_group.visible = false
+	_save_notice.visible = false
+	_hud.visible = true
 
 
 func _physics_process(_delta: float) -> void:
@@ -147,7 +159,14 @@ func _physics_process(_delta: float) -> void:
 	var has_turned: bool = follow_before != _rules.get_follow_index()
 	# 照規則真的轉了才響，不是點了就響：聲音跟軌跡的折角對得上。
 	if has_turned:
-		_turn_sound.play()
+		var combo: int = _rules.get_combo()
+		if combo == 0:
+			_turn_sound.play()
+		else:
+			var semitones: int = COMBO_SEMITONES[mini(combo, COMBO_SEMITONES.size()) - 1]
+			_combo_sound.pitch_scale = pow(2.0, semitones / SEMITONES_PER_OCTAVE)
+			_combo_sound.play()
+			_hud.pop_late(combo)
 		Input.vibrate_handheld(TURN_VIBRATE_MS, TURN_VIBRATE_STRENGTH)
 	_update_trail(before_pos, has_turned)
 	_redraw()
@@ -164,7 +183,7 @@ func _play_idle() -> void:
 
 func _on_died() -> void:
 	_phase = Phase.DEAD
-	_bird.modulate = DEATH_TINT
+	_ragdoll.launch(_bird, [_top_edge, _bottom_edge], [_top_wall, _bottom_wall])
 	_flash.visible = true
 	var flash_tween: Tween = create_tween()
 	flash_tween.tween_property(_flash, "modulate:a", 0.0, DEATH_FLASH_SEC)
@@ -172,9 +191,9 @@ func _on_died() -> void:
 	Input.vibrate_handheld(CRASH_VIBRATE_MS, CRASH_VIBRATE_STRENGTH)
 	_shake_screen()
 	# 一局結算就存檔，這是唯一存檔的時機；記分板晚一點才跳出來。
-	var is_new_best: bool = _store.submit_score(_rules.get_progress())
-	_board.fill_score(_rules.get_progress(), _store.get_best_score(), is_new_best)
-	_board.fill_seed(_rules.get_revision(), _rules.get_seed())
+	var is_new_best: bool = _store.submit_score(_rules.get_score())
+	_board.fill_death(_rules.get_death_error_ms())
+	_board.fill_score(_rules.get_score(), _store.get_best_score(), is_new_best)
 	AdsPlayer.count_round()
 	# 破紀錄是最開心的一刻，不拿廣告打斷，順延到下一局。
 	if not is_new_best and AdsPlayer.is_full_screen_due():
@@ -190,7 +209,7 @@ func _show_full_screen_ad() -> void:
 
 func _show_board() -> void:
 	_music.stream_paused = false
-	_score_label.visible = false
+	_hud.visible = false
 	_show_save_notice()
 	_board.slide_in()
 
@@ -210,9 +229,10 @@ func _shake_screen() -> void:
 		shake.tween_property(self, "position", offset, SHAKE_STEP_SEC)
 
 
-# 重來直接回準備畫面。重載會切斷聲音，所以音樂記住位置接著播，按鈕聲等新場景好了才響。
-func _on_retry_pressed() -> void:
+# 重載會切斷聲音，所以音樂記住位置接著播，按鈕聲等新場景好了才響。
+func _restart() -> void:
 	AdsPlayer.hide_banner()
+	_is_retry = true
 	_music_sec = _music.get_playback_position()
 	get_tree().reload_current_scene()
 
@@ -239,22 +259,22 @@ func _update_trail(before_pos: Vector2, has_turned: bool) -> void:
 
 
 func _calc_camera_x_px() -> float:
-	return _rules.get_bird_x_mpx() / MPX_PER_PX - BIRD_SCREEN_X_PX
+	return _rules.get_bird_x_mpx() / MPX_PER_PX - BIRD_SCREEN_X_PX / _zoom
 
 
 func _redraw() -> void:
 	var camera_x_px: float = _calc_camera_x_px()
-	_world.position.x = -roundf(camera_x_px)
+	_world.position.x = -roundf(camera_x_px * _zoom)
 	_draw_walls(camera_x_px)
 	_bird.position = _calc_bird_px()
 	_bird.rotation = atan(_rules.get_bird_slope_permille() / PERMILLE) * TILT_SHARE
 	_bird.frame = (_rules.get_tick() / FLAP_TICKS_PER_FRAME) % FLAP_FRAME_COUNT
-	_score_label.text = str(_rules.get_progress())
-	_move_clouds(camera_x_px)
+	_hud.show_score(_rules.get_score(), _store.get_best_score())
+	_sky.move_clouds(camera_x_px)
 
 
 func _draw_walls(camera_x_px: float) -> void:
-	var right_edge_px: float = camera_x_px + SCREEN_WIDTH_PX + DRAW_MARGIN_PX
+	var right_edge_px: float = camera_x_px + SCREEN_WIDTH_PX / _zoom + DRAW_MARGIN_PX
 	var hitbox_px: float = BirdSpawn.HITBOX_HALF_MPX / MPX_PER_PX
 	var top_line: PackedVector2Array = PackedVector2Array()
 	var bottom_line: PackedVector2Array = PackedVector2Array()
@@ -278,20 +298,3 @@ func _close_wall(edge_line: PackedVector2Array, far_y_px: float) -> PackedVector
 	shape.append(Vector2(edge_line[edge_line.size() - 1].x, far_y_px))
 	shape.append(Vector2(edge_line[0].x, far_y_px))
 	return shape
-
-
-func _make_clouds() -> void:
-	for cloud_index: int in CLOUD_COUNT:
-		var cloud: Sprite2D = Sprite2D.new()
-		cloud.texture = CloudTexture
-		cloud.scale = Vector2(CLOUD_SCALE, CLOUD_SCALE)
-		cloud.position.y = randf_range(CLOUD_TOP_PX, CLOUD_BOTTOM_PX)
-		_sky.add_child(cloud)
-		_cloud_base_x.append(cloud_index * CLOUD_SPAN_PX / CLOUD_COUNT + randf() * DRAW_MARGIN_PX)
-
-
-func _move_clouds(camera_x_px: float) -> void:
-	for cloud_index: int in _sky.get_child_count():
-		var cloud: Sprite2D = _sky.get_child(cloud_index) as Sprite2D
-		var moved_x: float = _cloud_base_x[cloud_index] - camera_x_px * CLOUD_PARALLAX
-		cloud.position.x = roundf(fposmod(moved_x, CLOUD_SPAN_PX) - DRAW_MARGIN_PX)

@@ -1,6 +1,7 @@
 100644 blob 9029d9134013733ccf598b374743fa8fd959888d	features/bird/bird_music.ogg
 100644 blob f9e5731c0826c920db0de6d7b08127ac1db9d1cd	features/bird/bird_sfx_board.wav
 100644 blob 131ca782913114102615745476f387ea97130ff6	features/bird/bird_sfx_button.wav
+100644 blob 8cc7602bc088236026d800726d469e1001e348f2	features/bird/bird_sfx_combo.wav
 100644 blob 6e3aac88f734eef71dca570b83b079c1eab590f9	features/bird/bird_sfx_crash.wav
 100644 blob 503350e05990ba4d6e3a7bad4c5c3b80effaf478	features/bird/bird_sfx_record.wav
 100644 blob aad118ecbe685f4964579d1ea73d3bb9c6bac8a3	features/bird/bird_sfx_start.wav

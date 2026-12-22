@@ -10,8 +10,10 @@ config_version=5
 
 [application]
 
-config/name="折線雞"
-run/main_scene="res://features/bird/bird_screen.tscn"
+config/name="彈珠雞試玩版"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/image="res://features/bird/bird_splash.png"
+run/main_scene="res://features/bird/bird_pinball.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://features/bird/bird_icon.png"
 

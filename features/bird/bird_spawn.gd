@@ -29,7 +29,9 @@ const MS_PER_SEC: int = 1000
 # 斜邊長用百萬分比算，整數開方才夠準。
 const PER_MILLION: int = PERMILLE * PERMILLE
 
-# 直向螢幕寬 1080，鳥擺在左邊 240 的地方，前方看得到 840。研究用的 1440 是往上捲的版本，這裡不適用。
+# 速度的換算基準，照畫面放大之前定的：直向螢幕寬 1080，鳥在左邊 240，前方看得到 840。
+# 畫面後來放大了，實際看得到的比較少，但改這個數字會改速度和難度，所以不跟著改。
+# 研究用的 1440 是往上捲的版本，這裡不適用。
 const VISIBLE_AHEAD_PX: int = 840
 const FIELD_TOP_MPX: int = 300 * MPX_PER_PX
 const FIELD_BOTTOM_MPX: int = 1800 * MPX_PER_PX

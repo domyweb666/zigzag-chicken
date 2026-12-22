@@ -1,0 +1,854 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/bird/bird_pinball_screen.gd" id="screen"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_field.gd" id="field"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_chicken.gd" id="chicken"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_hud.gd" id="hud"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_dirt.png" id="dirt"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_pose.gd" id="pose"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_body.gd" id="body"]
+[ext_resource type="Script" path="res://features/bird/bird_pinball_ragdoll.gd" id="ragdoll"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_pinball_limbs.png" id="limbs"]
+[ext_resource type="Shader" path="res://features/bird/bird_pinball_outline.gdshader" id="outline"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_pinball_things.png" id="things"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_pinball_spike.png" id="spike"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_feather.png" id="feather"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_cloud.png" id="cloud"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_finger.png" id="finger"]
+[ext_resource type="FontFile" path="res://features/bird/bird_font_cubic11.ttf" id="5_font"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_1.wav" id="turn1"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_2.wav" id="turn2"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_3.wav" id="turn3"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_combo.wav" id="combo"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_crash.wav" id="crash"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_button.wav" id="button"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_start.wav" id="start"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_music.ogg" id="music"]
+
+[sub_resource type="ShaderMaterial" id="outline_material"]
+shader = ExtResource("outline")
+
+[sub_resource type="CircleShape2D" id="torso_shape"]
+radius = 38.0
+
+[sub_resource type="CapsuleShape2D" id="wing_shape"]
+radius = 13.0
+height = 62.0
+
+[sub_resource type="CapsuleShape2D" id="leg_shape"]
+radius = 7.0
+height = 30.0
+
+[sub_resource type="PhysicsMaterial" id="limb_material"]
+bounce = 0.5
+absorbent = true
+
+[sub_resource type="PhysicsMaterial" id="wall_material"]
+friction = 0.0
+
+[sub_resource type="WorldBoundaryShape2D" id="left_wall_shape"]
+normal = Vector2(1, 0)
+distance = 60.0
+
+[sub_resource type="WorldBoundaryShape2D" id="right_wall_shape"]
+normal = Vector2(-1, 0)
+distance = -1020.0
+
+[sub_resource type="LabelSettings" id="score_settings"]
+font = ExtResource("5_font")
+font_size = 88
+outline_size = 12
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="hint_settings"]
+font = ExtResource("5_font")
+font_size = 55
+outline_size = 10
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="title_settings"]
+font = ExtResource("5_font")
+font_size = 132
+font_color = Color(0.9843, 0.949, 0.2118, 1)
+outline_size = 18
+outline_color = Color(0.6745, 0.1961, 0.1961, 1)
+shadow_size = 18
+shadow_color = Color(0, 0, 0, 1)
+shadow_offset = Vector2(6, 12)
+
+[sub_resource type="LabelSettings" id="caption_settings"]
+font = ExtResource("5_font")
+font_size = 44
+font_color = Color(0.6078, 0.6784, 0.7176, 1)
+
+[sub_resource type="LabelSettings" id="value_settings"]
+font = ExtResource("5_font")
+font_size = 110
+outline_size = 16
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="small_settings"]
+font = ExtResource("5_font")
+font_size = 33
+outline_size = 6
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="notice_settings"]
+font = ExtResource("5_font")
+font_size = 44
+font_color = Color(0.9843, 0.949, 0.2118, 1)
+outline_size = 8
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="button_settings"]
+font = ExtResource("5_font")
+font_size = 66
+outline_size = 10
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="StyleBoxFlat" id="panel_style"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 12
+border_width_top = 12
+border_width_right = 12
+border_width_bottom = 12
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="tag_style"]
+bg_color = Color(0.6745, 0.1961, 0.1961, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="button_style"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 12
+border_width_top = 12
+border_width_right = 12
+border_width_bottom = 12
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Gradient" id="grass_gradient"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.25)
+colors = PackedColorArray(0.6, 0.898, 0.3137, 1, 0.4157, 0.7451, 0.1882, 1)
+
+[sub_resource type="GradientTexture2D" id="grass_top_texture"]
+gradient = SubResource("grass_gradient")
+width = 4
+height = 16
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
+[sub_resource type="GradientTexture2D" id="grass_bottom_texture"]
+gradient = SubResource("grass_gradient")
+width = 4
+height = 16
+fill_from = Vector2(0, 0)
+fill_to = Vector2(0, 1)
+
+[sub_resource type="LabelSettings" id="combo_settings"]
+font = ExtResource("5_font")
+font_size = 385
+outline_size = 40
+outline_color = Color(0.1333, 0.1255, 0.2039, 1)
+
+[sub_resource type="LabelSettings" id="points_settings"]
+font = ExtResource("5_font")
+font_size = 99
+outline_size = 18
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="AudioStreamRandomizer" id="shot_rotation"]
+playback_mode = 2
+streams_count = 3
+stream_0/stream = ExtResource("turn1")
+stream_1/stream = ExtResource("turn2")
+stream_2/stream = ExtResource("turn3")
+
+[sub_resource type="Curve" id="trail_curve"]
+_data = [Vector2(0, 0), 0.0, 1.0, 0, 0, Vector2(1, 1), 1.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="Gradient" id="trail_gradient"]
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 0.75)
+
+[sub_resource type="AtlasTexture" id="wood_shard"]
+atlas = ExtResource("things")
+region = Rect2(72, 0, 18, 18)
+
+[sub_resource type="AtlasTexture" id="corn_shard"]
+atlas = ExtResource("things")
+region = Rect2(90, 0, 18, 18)
+
+[node name="PinballScreen" type="Node2D"]
+script = ExtResource("screen")
+
+[node name="BackLayer" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Clouds" type="Node2D" parent="BackLayer"]
+unique_name_in_owner = true
+
+[node name="Cloud1" type="Sprite2D" parent="BackLayer/Clouds"]
+position = Vector2(250, -200)
+scale = Vector2(6, 6)
+texture = ExtResource("cloud")
+
+[node name="Cloud2" type="Sprite2D" parent="BackLayer/Clouds"]
+position = Vector2(820, -200)
+scale = Vector2(6, 6)
+texture = ExtResource("cloud")
+
+[node name="Cloud3" type="Sprite2D" parent="BackLayer/Clouds"]
+position = Vector2(480, -200)
+scale = Vector2(6, 6)
+texture = ExtResource("cloud")
+
+[node name="Cloud4" type="Sprite2D" parent="BackLayer/Clouds"]
+position = Vector2(150, -200)
+scale = Vector2(6, 6)
+texture = ExtResource("cloud")
+
+[node name="Cloud5" type="Sprite2D" parent="BackLayer/Clouds"]
+position = Vector2(700, -200)
+scale = Vector2(6, 6)
+texture = ExtResource("cloud")
+
+[node name="ComboLabel" type="Label" parent="BackLayer"]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 10
+anchor_right = 1.0
+anchor_top = 0.42
+anchor_bottom = 0.42
+offset_top = 0.0
+offset_bottom = 520.0
+mouse_filter = 2
+label_settings = SubResource("combo_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="World" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="Trail" type="Line2D" parent="World"]
+unique_name_in_owner = true
+width = 54.0
+width_curve = SubResource("trail_curve")
+gradient = SubResource("trail_gradient")
+joint_mode = 2
+end_cap_mode = 2
+
+[node name="Field" type="Node2D" parent="World"]
+unique_name_in_owner = true
+script = ExtResource("field")
+
+[node name="FlyingShards" type="Node2D" parent="World/Field"]
+unique_name_in_owner = true
+z_index = 1
+
+[node name="WoodShards" type="CPUParticles2D" parent="World/Field"]
+unique_name_in_owner = true
+emitting = false
+amount = 9
+texture = SubResource("wood_shard")
+lifetime = 0.9
+one_shot = true
+explosiveness = 1.0
+emission_shape = 1
+emission_sphere_radius = 32.0
+spread = 70.0
+gravity = Vector2(0, 1700)
+initial_velocity_min = 250.0
+initial_velocity_max = 900.0
+angular_velocity_min = -500.0
+angular_velocity_max = 500.0
+angle_max = 360.0
+scale_amount_min = 4.0
+scale_amount_max = 7.0
+
+[node name="CornShards" type="CPUParticles2D" parent="World/Field"]
+unique_name_in_owner = true
+emitting = false
+amount = 8
+texture = SubResource("corn_shard")
+lifetime = 0.9
+one_shot = true
+explosiveness = 1.0
+emission_shape = 1
+emission_sphere_radius = 32.0
+spread = 70.0
+gravity = Vector2(0, 1700)
+initial_velocity_min = 250.0
+initial_velocity_max = 900.0
+angular_velocity_min = -500.0
+angular_velocity_max = 500.0
+angle_max = 360.0
+scale_amount_min = 4.0
+scale_amount_max = 7.0
+
+[node name="Sides" type="Node2D" parent="World"]
+unique_name_in_owner = true
+
+[node name="LeftWall" type="Polygon2D" parent="World/Sides"]
+texture_repeat = 2
+texture = ExtResource("dirt")
+texture_scale = Vector2(0.16666667, 0.16666667)
+polygon = PackedVector2Array(-200, -200, 60, -200, 60, 2800, -200, 2800)
+
+[node name="LeftEdge" type="Line2D" parent="World/Sides"]
+points = PackedVector2Array(60, -200, 60, 2800)
+width = 20.0
+texture = SubResource("grass_top_texture")
+texture_mode = 1
+
+[node name="RightWall" type="Polygon2D" parent="World/Sides"]
+texture_repeat = 2
+texture = ExtResource("dirt")
+texture_scale = Vector2(0.16666667, 0.16666667)
+polygon = PackedVector2Array(1020, -200, 1280, -200, 1280, 2800, 1020, 2800)
+
+[node name="RightEdge" type="Line2D" parent="World/Sides"]
+points = PackedVector2Array(1020, -200, 1020, 2800)
+width = 20.0
+texture = SubResource("grass_bottom_texture")
+texture_mode = 1
+
+[node name="Ragdoll" type="Node2D" parent="World"]
+unique_name_in_owner = true
+z_index = 3
+script = ExtResource("ragdoll")
+
+[node name="LegLeftPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+visible = false
+material = SubResource("outline_material")
+scale = Vector2(6, 6)
+texture = ExtResource("limbs")
+hframes = 2
+frame = 1
+
+[node name="LegRightPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+visible = false
+material = SubResource("outline_material")
+scale = Vector2(6, 6)
+texture = ExtResource("limbs")
+hframes = 2
+frame = 1
+
+[node name="WingLeftPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+visible = false
+material = SubResource("outline_material")
+scale = Vector2(6, 6)
+texture = ExtResource("limbs")
+hframes = 2
+frame = 0
+
+[node name="WingRightPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+visible = false
+material = SubResource("outline_material")
+scale = Vector2(6, 6)
+texture = ExtResource("limbs")
+hframes = 2
+frame = 0
+
+[node name="RagdollBodies" type="Node2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+top_level = true
+
+[node name="Torso" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+collision_layer = 2
+collision_mask = 1
+can_sleep = false
+freeze = true
+linear_damp_mode = 1
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/Torso"]
+shape = SubResource("torso_shape")
+
+[node name="WingLeft" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(-27, -9)
+collision_layer = 4
+collision_mask = 1
+mass = 0.03
+physics_material_override = SubResource("limb_material")
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/WingLeft"]
+position = Vector2(-3, 27)
+shape = SubResource("wing_shape")
+
+[node name="WingLeftJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(-27, -9)
+node_a = NodePath("../Torso")
+node_b = NodePath("../WingLeft")
+
+[node name="WingRight" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(27, -9)
+collision_layer = 4
+collision_mask = 1
+mass = 0.03
+physics_material_override = SubResource("limb_material")
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/WingRight"]
+position = Vector2(-3, 27)
+shape = SubResource("wing_shape")
+
+[node name="WingRightJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(27, -9)
+node_a = NodePath("../Torso")
+node_b = NodePath("../WingRight")
+
+[node name="LegLeft" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(-12, 36)
+collision_layer = 4
+collision_mask = 1
+mass = 0.03
+physics_material_override = SubResource("limb_material")
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/LegLeft"]
+position = Vector2(3, 13)
+shape = SubResource("leg_shape")
+
+[node name="LegLeftJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(-12, 36)
+node_a = NodePath("../Torso")
+node_b = NodePath("../LegLeft")
+
+[node name="LegRight" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(12, 36)
+collision_layer = 4
+collision_mask = 1
+mass = 0.03
+physics_material_override = SubResource("limb_material")
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/LegRight"]
+position = Vector2(3, 13)
+shape = SubResource("leg_shape")
+
+[node name="LegRightJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(12, 36)
+node_a = NodePath("../Torso")
+node_b = NodePath("../LegRight")
+
+[node name="RagdollWalls" type="StaticBody2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+top_level = true
+collision_mask = 0
+physics_material_override = SubResource("wall_material")
+
+[node name="LeftShape" type="CollisionShape2D" parent="World/Ragdoll/RagdollWalls"]
+shape = SubResource("left_wall_shape")
+
+[node name="RightShape" type="CollisionShape2D" parent="World/Ragdoll/RagdollWalls"]
+shape = SubResource("right_wall_shape")
+
+[node name="Chicken" type="Node2D" parent="World"]
+unique_name_in_owner = true
+z_index = 3
+script = ExtResource("chicken")
+
+[node name="Feathers" type="CPUParticles2D" parent="World/Chicken"]
+unique_name_in_owner = true
+emitting = false
+amount = 12
+texture = ExtResource("feather")
+lifetime = 1.0
+one_shot = true
+explosiveness = 1.0
+emission_shape = 1
+emission_sphere_radius = 30.0
+direction = Vector2(0, -1)
+spread = 180.0
+gravity = Vector2(0, 900)
+initial_velocity_min = 200.0
+initial_velocity_max = 700.0
+angular_velocity_min = -240.0
+angular_velocity_max = 240.0
+angle_max = 360.0
+scale_amount_min = 6.0
+scale_amount_max = 6.0
+
+[node name="Pose" type="Node" parent="World/Chicken"]
+unique_name_in_owner = true
+script = ExtResource("pose")
+
+[node name="Canvas" type="SubViewport" parent="World/Chicken"]
+unique_name_in_owner = true
+transparent_bg = true
+canvas_item_default_texture_filter = 0
+size = Vector2i(44, 44)
+render_target_update_mode = 4
+
+[node name="Body" type="Node2D" parent="World/Chicken/Canvas"]
+unique_name_in_owner = true
+script = ExtResource("body")
+
+[node name="Picture" type="Sprite2D" parent="World/Chicken"]
+unique_name_in_owner = true
+material = SubResource("outline_material")
+scale = Vector2(6, 6)
+
+[node name="Shots" type="Node2D" parent="World/Chicken"]
+unique_name_in_owner = true
+
+[node name="Quill1" type="Sprite2D" parent="World/Chicken/Shots"]
+position = Vector2(-58, -118)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 8
+frame = 6
+
+[node name="Quill2" type="Sprite2D" parent="World/Chicken/Shots"]
+position = Vector2(0, -118)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 8
+frame = 6
+
+[node name="Quill3" type="Sprite2D" parent="World/Chicken/Shots"]
+position = Vector2(58, -118)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 8
+frame = 6
+
+[node name="Arrow" type="Node2D" parent="World"]
+unique_name_in_owner = true
+z_index = 4
+visible = false
+
+[node name="ArrowEdge" type="Polygon2D" parent="World/Arrow"]
+color = Color(0, 0, 0, 1)
+polygon = PackedVector2Array(62, -22, 168, -22, 168, -58, 246, 0, 168, 58, 168, 22, 62, 22)
+
+[node name="ArrowBody" type="Polygon2D" parent="World/Arrow"]
+color = Color(0.9843, 0.949, 0.2118, 1)
+polygon = PackedVector2Array(72, -12, 178, -12, 178, -38, 229, 0, 178, 38, 178, 12, 72, 12)
+
+[node name="Spikes" type="Node2D" parent="World"]
+unique_name_in_owner = true
+z_index = 5
+
+[node name="SpikeBlock" type="Polygon2D" parent="World/Spikes"]
+color = Color(0.1333, 0.1255, 0.2039, 1)
+polygon = PackedVector2Array(-100, -3000, 1180, -3000, 1180, -84, -100, -84)
+
+[node name="SpikeRow" type="Sprite2D" parent="World/Spikes"]
+texture_repeat = 2
+position = Vector2(-60, -90)
+scale = Vector2(6, 6)
+texture = ExtResource("spike")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 200, 16)
+
+[node name="PointsLabel" type="Label" parent="World"]
+unique_name_in_owner = true
+z_index = 6
+modulate = Color(1, 1, 1, 0)
+offset_right = 300.0
+offset_bottom = 120.0
+mouse_filter = 2
+label_settings = SubResource("points_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Flash" type="ColorRect" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.8)
+
+[node name="PinballHud" type="Control" parent="Hud"]
+unique_name_in_owner = true
+script = ExtResource("hud")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="ScoreLabel" type="Label" parent="Hud/PinballHud"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 108.0
+offset_right = 1080.0
+offset_bottom = 228.0
+mouse_filter = 2
+text = "0"
+label_settings = SubResource("value_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+visible = false
+
+[node name="BestLabel" type="Label" parent="Hud/PinballHud"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 226.0
+offset_right = 1080.0
+offset_bottom = 280.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("notice_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SaveNotice" type="Label" parent="Hud/PinballHud"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 40.0
+offset_top = 284.0
+offset_right = 1040.0
+offset_bottom = 344.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("notice_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ReadyGroup" type="Control" parent="Hud/PinballHud"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="TitlePlate" type="Panel" parent="Hud/PinballHud/ReadyGroup"]
+layout_mode = 0
+offset_left = 210.0
+offset_top = 300.0
+offset_right = 870.0
+offset_bottom = 500.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel_style")
+
+[node name="TitleLabel" type="Label" parent="Hud/PinballHud/ReadyGroup/TitlePlate"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 20.0
+offset_right = 660.0
+offset_bottom = 190.0
+mouse_filter = 2
+text = "彈珠雞"
+label_settings = SubResource("title_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HoldLabel" type="Label" parent="Hud/PinballHud/ReadyGroup"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 150.0
+offset_right = 1080.0
+offset_bottom = 240.0
+mouse_filter = 2
+text = "按住左右滑瞄準，放手射出"
+label_settings = SubResource("button_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+anchor_top = 0.4
+anchor_bottom = 0.4
+
+[node name="Finger" type="Sprite2D" parent="Hud/PinballHud/ReadyGroup/HoldLabel"]
+unique_name_in_owner = true
+position = Vector2(760, -140)
+scale = Vector2(6, 6)
+texture = ExtResource("finger")
+hframes = 2
+
+[node name="BoardGroup" type="Control" parent="Hud/PinballHud"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Dim" type="ColorRect" parent="Hud/PinballHud/BoardGroup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -200.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Board" type="Control" parent="Hud/PinballHud/BoardGroup"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -450.0
+offset_top = -400.0
+offset_right = 450.0
+offset_bottom = 332.0
+mouse_filter = 2
+
+[node name="Frame" type="Panel" parent="Hud/PinballHud/BoardGroup/Board"]
+layout_mode = 0
+offset_right = 900.0
+offset_bottom = 564.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("panel_style")
+
+[node name="ScoreCaption" type="Label" parent="Hud/PinballHud/BoardGroup/Board"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 66.0
+offset_right = 900.0
+offset_bottom = 116.0
+mouse_filter = 2
+text = "這一局"
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ScoreValue" type="Label" parent="Hud/PinballHud/BoardGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 116.0
+offset_right = 900.0
+offset_bottom = 246.0
+mouse_filter = 2
+text = "0"
+label_settings = SubResource("value_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BestCaption" type="Label" parent="Hud/PinballHud/BoardGroup/Board"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 286.0
+offset_right = 900.0
+offset_bottom = 336.0
+mouse_filter = 2
+text = "最高分"
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="NewTag" type="Panel" parent="Hud/PinballHud/BoardGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 548.0
+offset_top = 280.0
+offset_right = 712.0
+offset_bottom = 340.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("tag_style")
+
+[node name="NewTagLabel" type="Label" parent="Hud/PinballHud/BoardGroup/Board/NewTag"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 8.0
+offset_right = 164.0
+offset_bottom = 48.0
+mouse_filter = 2
+text = "新紀錄"
+label_settings = SubResource("small_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BestValue" type="Label" parent="Hud/PinballHud/BoardGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 336.0
+offset_right = 900.0
+offset_bottom = 466.0
+mouse_filter = 2
+text = "0"
+label_settings = SubResource("value_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RetryPlate" type="Panel" parent="Hud/PinballHud/BoardGroup/Board"]
+layout_mode = 0
+offset_left = 225.0
+offset_top = 604.0
+offset_right = 675.0
+offset_bottom = 724.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("button_style")
+
+[node name="RetryLabel" type="Label" parent="Hud/PinballHud/BoardGroup/Board/RetryPlate"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 14.0
+offset_right = 450.0
+offset_bottom = 104.0
+mouse_filter = 2
+text = "點一下重來"
+label_settings = SubResource("button_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("music")
+volume_db = -9.0
+
+[node name="ShotSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = SubResource("shot_rotation")
+volume_db = 0.0
+
+[node name="HitSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("combo")
+volume_db = 0.0
+max_polyphony = 4
+
+[node name="SmashSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("crash")
+volume_db = -13.0
+pitch_scale = 1.7
+max_polyphony = 3
+
+[node name="ThudSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("button")
+volume_db = -12.0
+pitch_scale = 0.6
+
+[node name="CrashSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("crash")
+volume_db = 0.0
+
+[node name="EmptySound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("button")
+volume_db = -6.0

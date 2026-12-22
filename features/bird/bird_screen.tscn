@@ -1,15 +1,22 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=48 format=3]
 
 [ext_resource type="Script" path="res://features/bird/bird_screen.gd" id="1_screen"]
 [ext_resource type="Script" path="res://features/bird/bird_board.gd" id="2_board"]
+[ext_resource type="Script" path="res://features/bird/bird_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://features/bird/bird_sky.gd" id="3_sky"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_dirt.png" id="3_dirt"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_chicken.png" id="4_chicken"]
+[ext_resource type="Script" path="res://features/bird/bird_ragdoll.gd" id="2_ragdoll"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_ragdoll.png" id="4_ragdoll"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_feather.png" id="4_feather"]
 [ext_resource type="FontFile" path="res://features/bird/bird_font_cubic11.ttf" id="5_font"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_finger.png" id="7_finger"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_intro.png" id="8_intro"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_start.wav" id="10_start"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_1.wav" id="11_turn_1"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_2.wav" id="11_turn_2"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_3.wav" id="11_turn_3"]
+[ext_resource type="AudioStream" path="res://features/bird/bird_sfx_combo.wav" id="12_combo"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_crash.wav" id="12_crash"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_board.wav" id="13_board"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_record.wav" id="14_record"]
@@ -69,12 +76,6 @@ font_color = Color(0.9843, 0.949, 0.2118, 1)
 outline_size = 8
 outline_color = Color(0, 0, 0, 1)
 
-[sub_resource type="LabelSettings" id="seed_settings"]
-font = ExtResource("5_font")
-font_size = 33
-outline_size = 6
-outline_color = Color(0, 0, 0, 1)
-
 [sub_resource type="LabelSettings" id="button_settings"]
 font = ExtResource("5_font")
 font_size = 66
@@ -99,14 +100,6 @@ border_color = Color(1, 1, 1, 1)
 
 [sub_resource type="StyleBoxFlat" id="button_style"]
 bg_color = Color(0, 0, 0, 1)
-border_width_left = 12
-border_width_top = 12
-border_width_right = 12
-border_width_bottom = 12
-border_color = Color(1, 1, 1, 1)
-
-[sub_resource type="StyleBoxFlat" id="button_down_style"]
-bg_color = Color(0.349, 0.3373, 0.3216, 1)
 border_width_left = 12
 border_width_top = 12
 border_width_right = 12
@@ -139,11 +132,80 @@ stream_0/stream = ExtResource("11_turn_1")
 stream_1/stream = ExtResource("11_turn_2")
 stream_2/stream = ExtResource("11_turn_3")
 
+[sub_resource type="Animation" id="intro_animation"]
+resource_name = "intro"
+length = 1.87
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Center/Badge:frame")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0.0, 0.18, 0.36, 0.54, 0.72, 0.9, 1.08, 1.26, 1.44),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 4, 5, 6, 7, 8]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(1.62, 1.87),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:visible")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.87),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="AnimationLibrary" id="intro_library"]
+_data = {
+&"intro": SubResource("intro_animation")
+}
+
+[sub_resource type="PhysicsMaterial" id="ragdoll_material"]
+friction = 0.3
+bounce = 0.6
+
+[sub_resource type="CircleShape2D" id="feet_shape"]
+radius = 6.0
+
+[sub_resource type="CircleShape2D" id="torso_shape"]
+radius = 18.0
+
+[sub_resource type="CircleShape2D" id="head_shape"]
+radius = 15.0
+
+[sub_resource type="CircleShape2D" id="wing_shape"]
+radius = 9.0
+
+[sub_resource type="WorldBoundaryShape2D" id="left_edge_shape"]
+normal = Vector2(1, 0)
+
+[sub_resource type="WorldBoundaryShape2D" id="right_edge_shape"]
+normal = Vector2(-1, 0)
+
 [node name="BirdScreen" type="Node2D"]
 script = ExtResource("1_screen")
 
 [node name="Sky" type="Node2D" parent="."]
 unique_name_in_owner = true
+script = ExtResource("3_sky")
 
 [node name="World" type="Node2D" parent="."]
 unique_name_in_owner = true
@@ -185,6 +247,153 @@ texture = ExtResource("4_chicken")
 offset = Vector2(-4, -3)
 hframes = 8
 
+[node name="Ragdoll" type="Node2D" parent="World"]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("2_ragdoll")
+
+[node name="Feathers" type="CPUParticles2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+emitting = false
+amount = 12
+texture = ExtResource("4_feather")
+lifetime = 1.0
+one_shot = true
+explosiveness = 1.0
+emission_shape = 1
+emission_sphere_radius = 25.0
+direction = Vector2(-0.4, -1)
+spread = 100.0
+gravity = Vector2(0, 1100)
+initial_velocity_min = 200.0
+initial_velocity_max = 520.0
+angular_velocity_min = -240.0
+angular_velocity_max = 240.0
+angle_max = 360.0
+scale_amount_min = 5.0
+scale_amount_max = 5.0
+
+[node name="FeetPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+scale = Vector2(4, 4)
+texture = ExtResource("4_ragdoll")
+offset = Vector2(3, -10)
+hframes = 4
+frame = 0
+
+[node name="TorsoPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+scale = Vector2(4, 4)
+texture = ExtResource("4_ragdoll")
+offset = Vector2(-2.5, -6.5)
+hframes = 4
+frame = 1
+
+[node name="HeadPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+scale = Vector2(4, 4)
+texture = ExtResource("4_ragdoll")
+offset = Vector2(-7, -1.5)
+hframes = 4
+frame = 2
+
+[node name="WingPicture" type="Sprite2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+scale = Vector2(4, 4)
+texture = ExtResource("4_ragdoll")
+offset = Vector2(2, 3)
+hframes = 4
+frame = 3
+
+[node name="RagdollBodies" type="Node2D" parent="World/Ragdoll"]
+unique_name_in_owner = true
+top_level = true
+
+[node name="FeetBody" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(-28, 28)
+collision_layer = 0
+mass = 0.15
+physics_material_override = SubResource("ragdoll_material")
+gravity_scale = 1.8
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/FeetBody"]
+shape = SubResource("feet_shape")
+
+[node name="TorsoBody" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(-6, 14)
+collision_layer = 0
+mass = 1
+physics_material_override = SubResource("ragdoll_material")
+gravity_scale = 1.8
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/TorsoBody"]
+shape = SubResource("torso_shape")
+
+[node name="HeadBody" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(12, -6)
+collision_layer = 0
+mass = 0.5
+physics_material_override = SubResource("ragdoll_material")
+gravity_scale = 1.8
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/HeadBody"]
+shape = SubResource("head_shape")
+
+[node name="WingBody" type="RigidBody2D" parent="World/Ragdoll/RagdollBodies"]
+unique_name_in_owner = true
+position = Vector2(-24, -24)
+collision_layer = 0
+mass = 0.25
+physics_material_override = SubResource("ragdoll_material")
+gravity_scale = 1.8
+can_sleep = false
+freeze = true
+
+[node name="Shape" type="CollisionShape2D" parent="World/Ragdoll/RagdollBodies/WingBody"]
+shape = SubResource("wing_shape")
+
+[node name="HeadJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(4, 4)
+node_a = NodePath("../TorsoBody")
+node_b = NodePath("../HeadBody")
+
+[node name="WingJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(-10, -2)
+node_a = NodePath("../TorsoBody")
+node_b = NodePath("../WingBody")
+
+[node name="FeetJoint" type="PinJoint2D" parent="World/Ragdoll/RagdollBodies"]
+position = Vector2(-22, 22)
+node_a = NodePath("../TorsoBody")
+node_b = NodePath("../FeetBody")
+
+[node name="RagdollWalls" type="StaticBody2D" parent="World/Ragdoll"]
+top_level = true
+collision_mask = 0
+
+[node name="TopWallShape" type="CollisionPolygon2D" parent="World/Ragdoll/RagdollWalls"]
+unique_name_in_owner = true
+
+[node name="BottomWallShape" type="CollisionPolygon2D" parent="World/Ragdoll/RagdollWalls"]
+unique_name_in_owner = true
+
+[node name="LeftEdgeShape" type="CollisionShape2D" parent="World/Ragdoll/RagdollWalls"]
+unique_name_in_owner = true
+shape = SubResource("left_edge_shape")
+
+[node name="RightEdgeShape" type="CollisionShape2D" parent="World/Ragdoll/RagdollWalls"]
+unique_name_in_owner = true
+shape = SubResource("right_edge_shape")
+
 [node name="Hud" type="CanvasLayer" parent="."]
 
 [node name="Flash" type="ColorRect" parent="Hud"]
@@ -196,9 +405,40 @@ anchor_bottom = 1.0
 mouse_filter = 2
 color = Color(1, 1, 1, 0.8)
 
-[node name="ScoreLabel" type="Label" parent="Hud"]
+[node name="FlightHud" type="Control" parent="Hud"]
 unique_name_in_owner = true
 visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("3_hud")
+
+[node name="GoalLabel" type="Label" parent="Hud/FlightHud"]
+unique_name_in_owner = true
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 215.0
+offset_bottom = 275.0
+mouse_filter = 2
+label_settings = SubResource("notice_settings")
+horizontal_alignment = 1
+
+[node name="PopLabel" type="Label" parent="Hud/FlightHud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 205.0
+offset_bottom = 300.0
+mouse_filter = 2
+label_settings = SubResource("gameover_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ScoreLabel" type="Label" parent="Hud/FlightHud"]
+unique_name_in_owner = true
 anchors_preset = 10
 anchor_right = 1.0
 offset_top = 110.0
@@ -246,7 +486,6 @@ anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="Logo" type="Control" parent="Hud/ReadyGroup"]
-unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 5
 anchor_left = 0.5
@@ -282,9 +521,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -540.0
-offset_top = 200.0
+offset_top = 290.0
 offset_right = 540.0
-offset_bottom = 560.0
+offset_bottom = 650.0
 mouse_filter = 2
 
 [node name="Finger" type="Sprite2D" parent="Hud/ReadyGroup/TapHint"]
@@ -303,6 +542,48 @@ offset_bottom = 150.0
 text = "點一下"
 label_settings = SubResource("score_settings")
 vertical_alignment = 1
+
+[node name="LateHint" type="Label" parent="Hud/ReadyGroup"]
+layout_mode = 1
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = 490.0
+offset_bottom = 560.0
+mouse_filter = 2
+text = "貼牆才轉，連續越多次加越多分"
+label_settings = SubResource("hint_settings")
+horizontal_alignment = 1
+
+[node name="Intro" type="ColorRect" parent="Hud/ReadyGroup"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 1)
+
+[node name="Center" type="Control" parent="Hud/ReadyGroup/Intro"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+mouse_filter = 2
+
+[node name="Badge" type="Sprite2D" parent="Hud/ReadyGroup/Intro/Center"]
+texture_filter = 2
+scale = Vector2(1.6, 1.6)
+texture = ExtResource("8_intro")
+hframes = 3
+vframes = 3
+
+[node name="IntroPlayer" type="AnimationPlayer" parent="Hud/ReadyGroup/Intro"]
+libraries = {
+&"": SubResource("intro_library")
+}
+autoplay = &"intro"
 
 [node name="GameOverGroup" type="Control" parent="Hud"]
 unique_name_in_owner = true
@@ -323,6 +604,7 @@ mouse_filter = 2
 color = Color(0, 0, 0, 0.55)
 
 [node name="GameOverLabel" type="Label" parent="Hud/GameOverGroup"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -417,44 +699,24 @@ text = "0"
 label_settings = SubResource("value_settings")
 horizontal_alignment = 1
 
-[node name="RetryButton" type="Button" parent="Hud/GameOverGroup/Board"]
-unique_name_in_owner = true
+[node name="RetryPlate" type="Panel" parent="Hud/GameOverGroup/Board"]
 layout_mode = 0
-offset_left = 258.0
+offset_left = 225.0
 offset_top = 604.0
-offset_right = 642.0
+offset_right = 675.0
 offset_bottom = 724.0
-disabled = true
-theme_override_styles/normal = SubResource("button_style")
-theme_override_styles/hover = SubResource("button_style")
-theme_override_styles/pressed = SubResource("button_down_style")
-theme_override_styles/disabled = SubResource("button_style")
-theme_override_styles/focus = SubResource("button_style")
+mouse_filter = 2
+theme_override_styles/panel = SubResource("button_style")
 
-[node name="RetryLabel" type="Label" parent="Hud/GameOverGroup/Board/RetryButton"]
+[node name="RetryLabel" type="Label" parent="Hud/GameOverGroup/Board/RetryPlate"]
 layout_mode = 0
-offset_top = 6.0
-offset_right = 384.0
-offset_bottom = 96.0
-text = "再玩一次"
+offset_top = 14.0
+offset_right = 450.0
+offset_bottom = 104.0
+text = "點一下重來"
 label_settings = SubResource("button_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="SeedLabel" type="Label" parent="Hud/GameOverGroup"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -540.0
-offset_top = 320.0
-offset_right = 540.0
-offset_bottom = 380.0
-label_settings = SubResource("seed_settings")
-horizontal_alignment = 1
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
@@ -472,6 +734,10 @@ stream = ExtResource("10_start")
 [node name="TurnSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
 stream = SubResource("turn_rotation")
+
+[node name="ComboSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("12_combo")
 
 [node name="CrashSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true

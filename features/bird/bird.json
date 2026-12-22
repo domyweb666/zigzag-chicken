@@ -1,6 +1,6 @@
 {
   "schema": "difficulty/1",
-  "revision": 11,
+  "revision": 13,
   "knobs": {
     "window_ms": [
       0,
@@ -48,6 +48,6 @@
     ]
   },
   "opening": {
-    "runway_ms": 2000
+    "runway_ms": 900
   }
 }
