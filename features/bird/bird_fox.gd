@@ -8,6 +8,9 @@ const TURNS: int = 24
 const POSES: int = 3
 const POSE_HIT: int = 2
 const PICTURE_SCALE: float = 6.0
+# 綠圈是特別值得撞的，跟玉米同一個顏色。
+const RING_COLOR: Color = Color("99e550")
+const RING_PARAMETER: StringName = &"ring_color"
 # 朝右、朝左時停在哪一欄：都偏向鏡頭一點，看得到臉。轉身時從正面那一欄繞過去。
 const TURN_RIGHT: float = 3.0
 const TURN_LEFT: float = 9.0
@@ -29,6 +32,7 @@ var _picture: Sprite2D = Sprite2D.new()
 func _init() -> void:
 	var outline: ShaderMaterial = ShaderMaterial.new()
 	outline.shader = OutlineShader
+	outline.set_shader_parameter(RING_PARAMETER, RING_COLOR)
 	_picture.material = outline
 	_picture.texture = FoxTexture
 	_picture.hframes = TURNS

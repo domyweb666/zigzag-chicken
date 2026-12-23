@@ -8,14 +8,14 @@ enum DeathCause { NONE, SPIKES }
 enum Event { SHOT, IGNITED, KNOCKED, COMBO_DROPPED }
 
 const BirdFlightRules := preload("res://features/bird/bird_flight_rules.gd")
+const BirdScoreRules := preload("res://features/bird/bird_score_rules.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
 const EndlessHash := preload("res://features/endless/endless_hash.gd")
 const EndlessTable := preload("res://features/endless/endless_table.gd")
 
 const TICKS_PER_SEC: int = 60
 const PERMILLE: int = BirdSpawn.PERMILLE
-# 時間的單位：一拍的千分之一。60 個等於 1 毫秒。
-const PARTS_PER_MS: int = 60
+const PARTS_PER_MS: int = BirdScoreRules.PARTS_PER_MS
 const PARTS_PER_SEC: int = TICKS_PER_SEC * PERMILLE
 const START_X_PX: float = 540.0
 # 雞平常離畫面頂端這麼遠。每支手機都一樣，尖刺的遠近才一樣，最高分才能互相比。
@@ -35,12 +35,13 @@ const SLOW_STEP_PERMILLE: int = 238
 const AIM_DEAD_ZONE_PX: float = 70.0
 const AIM_MAX_TICKS: int = 150
 const AIM_STILL_PX_PER_SEC: float = 150.0
-const COMBO_POINTS_MAX: int = 10
 const FOX_POINTS: int = 80
+const CROW_POINTS: int = 30
+const BONUS_POINTS: Dictionary[int, int] = {
+	BirdSpawn.Kind.FOX: FOX_POINTS, BirdSpawn.Kind.CROW: CROW_POINTS
+}
 const CALM_PX_PER_SEC: float = 280.0
 const CALM_PARTS: int = 450 * PARTS_PER_MS
-const FULL_CHARGE: int = 15
-const BURN_PARTS: int = 3000 * PARTS_PER_MS
 # 著火一開始尖刺往上退，退這麼久、每秒退這麼多。最多退到畫面頂端。
 const SPIKE_LIFT_PARTS: int = 400 * PARTS_PER_MS
 const SPIKE_LIFT_PX_PER_SEC: float = 1500.0
@@ -61,6 +62,9 @@ const CHAIN_TICKS: int = 9
 var ball: BirdFlightRules.Ball = BirdFlightRules.Ball.new()
 var well: BirdSpawn
 var flight: BirdFlightRules
+var tally: BirdScoreRules = BirdScoreRules.new()
+# 這一拍被炸碎的箱子，不含雞自己撞到的。跟 _events 一樣每拍清掉，只給畫面看。
+var blasted: Array[BirdFlightRules.Hit] = []
 var camera_y_px: float = 0.0
 var spike_y_px: float = SPIKE_SHOWN_PX
 var pace_permille: int = PERMILLE
@@ -70,10 +74,6 @@ var aim_y: float = 1.0
 var aim_ticks: int = 0
 var is_aiming: bool = false
 var shots: int = SHOTS_MAX
-var score: int = 0
-var combo: int = 0
-var charge: int = 0
-var burn_parts: int = 0
 # 這一拍實際走了幾成，頓格時是 0。
 var _moved_permille: int = 0
 var _played_parts: int = 0
@@ -87,8 +87,6 @@ var _refill_parts: int = 0
 var _since_shot_parts: int = RESCUE_PARTS
 var _since_knock_parts: int = KNOCK_GRACE_PARTS
 var _calm_parts: int = 0
-# 射出去之後撞到的才給分；沒射過、或慢到連擊歸零之後，都要再射一次才重新開始。
-var _is_scoring: bool = false
 
 
 func _init(table: EndlessTable, run_seed: int) -> void:
@@ -104,6 +102,7 @@ func step(is_held: bool, finger_x_px: int, finger_y_px: int) -> void:
 	if is_over():
 		return
 	_events.clear()
+	blasted.clear()
 	_take_finger(is_held, finger_x_px, finger_y_px)
 	_set_pace()
 	_fly()
@@ -131,10 +130,12 @@ func get_progress() -> int:
 
 
 func write_hash(writer: EndlessHash) -> void:
-	writer.put_ints([score, combo, charge, burn_parts, shots, pace_permille, _death_cause])
+	var counted: PackedInt64Array = [tally.score, tally.combo, tally.charge, tally.burn_parts]
+	counted.append_array([shots, pace_permille, _death_cause])
+	writer.put_ints(counted)
 	writer.put_ints([_played_parts, _hit_stop_ticks, _since_smash_ticks, _refill_parts, aim_ticks])
 	writer.put_ints([_since_shot_parts, _since_knock_parts, _calm_parts, _moved_permille])
-	writer.put_ints([int(is_aiming), int(_was_held), int(_is_pressing), int(_is_scoring)])
+	writer.put_ints([int(is_aiming), int(_was_held), int(_is_pressing), int(tally.is_scoring)])
 	writer.put_floats([camera_y_px, spike_y_px, aim_x, aim_y])
 	ball.write_hash(writer)
 	well.write_hash(writer)
@@ -170,13 +171,13 @@ func _set_pace() -> void:
 
 
 func _fly() -> void:
-	if burn_parts > 0:
-		burn_parts = maxi(burn_parts - _moved_permille, 0)
-		charge = charge if burn_parts > 0 else 0
-	ball.is_burning = burn_parts > 0
+	tally.burn_down(_moved_permille)
+	ball.is_burning = tally.is_burning()
 	flight.advance(ball, get_sim_sec())
 	for hit: BirdFlightRules.Hit in ball.hits:
 		_take_hit(hit)
+	if tally.is_burning() and not ball.is_burning:
+		_events[Event.IGNITED] = true
 
 
 func _take_hit(hit: BirdFlightRules.Hit) -> void:
@@ -186,37 +187,34 @@ func _take_hit(hit: BirdFlightRules.Hit) -> void:
 		_drop_combo()
 	if hit.kind == BirdSpawn.Kind.PLATFORM or not is_fresh:
 		return
+	if hit.kind == BirdSpawn.Kind.CROW and not ball.is_burning:
+		_lose_feather(hit)
+		return
 	_calm_parts = 0
 	var is_fox: bool = hit.kind == BirdSpawn.Kind.FOX
 	shots = SHOTS_MAX if is_fox or hit.kind == BirdSpawn.Kind.CORN else mini(shots + 1, SHOTS_MAX)
-	if _is_scoring:
-		combo += 1
-		hit.points = mini(combo, COMBO_POINTS_MAX) + (FOX_POINTS if is_fox else 0)
-		score += hit.points
-		_add_charge()
-	hit.combo = combo
-	hit.score = score
-	if not is_fox and hit.kind != BirdSpawn.Kind.BOX:
+	tally.score_hit(hit, BONUS_POINTS[hit.kind] if BONUS_POINTS.has(hit.kind) else 0)
+	if hit.kind == BirdSpawn.Kind.BOMB:
+		blasted.append_array(tally.take_blast(well, hit.cell))
+	elif not is_fox and hit.kind != BirdSpawn.Kind.BOX:
 		return
 	_hit_stop_ticks = CHAIN_STOP_TICKS if _since_smash_ticks < CHAIN_TICKS else HIT_STOP_TICKS
 	_hit_stop_ticks = FOX_STOP_TICKS if is_fox else _hit_stop_ticks
 	_since_smash_ticks = 0
 
 
-func _add_charge() -> void:
-	if burn_parts > 0:
-		return
-	charge += 1
-	if charge >= FULL_CHARGE:
-		burn_parts = BURN_PARTS
-		_events[Event.IGNITED] = true
+## 烏鴉叼走一根羽毛，連擊也斷。瞄到一半剩下零根就射不出去，瞄準取消。
+func _lose_feather(hit: BirdFlightRules.Hit) -> void:
+	hit.is_theft = true
+	shots = maxi(shots - 1, 0)
+	if shots == 0:
+		is_aiming = false
+		_is_pressing = false
+	_drop_combo()
 
 
-## 著火時不斷連擊。
 func _drop_combo() -> void:
-	if combo > 0 and burn_parts == 0:
-		combo = 0
-		charge = 0
+	if tally.drop_combo():
 		_events[Event.COMBO_DROPPED] = true
 
 
@@ -249,7 +247,7 @@ func _shoot() -> void:
 	_is_pressing = false
 	shots -= 1
 	_refill_parts = 0
-	_is_scoring = true
+	tally.is_scoring = true
 	_since_shot_parts = 0
 	ball.launch(aim_x * SHOT_PX_PER_SEC, aim_y * SHOT_PX_PER_SEC)
 	pace_permille = PERMILLE
@@ -262,7 +260,7 @@ func _update_pressure() -> void:
 	_since_knock_parts += _moved_permille
 	_calm_parts = _calm_parts + _moved_permille if ball.get_speed() < CALM_PX_PER_SEC else 0
 	if _calm_parts > CALM_PARTS:
-		_is_scoring = false
+		tally.is_scoring = false
 		_drop_combo()
 	_refill_parts = _refill_parts + _moved_permille if shots == 0 else 0
 	if _refill_parts >= REFILL_PARTS:
@@ -272,7 +270,7 @@ func _update_pressure() -> void:
 ## 尖刺往下壓，越壓越快；畫面往下跑時最多落後到畫面頂端。
 func _move_spikes() -> void:
 	var speed: float = well.calc_spike_speed(_played_parts, PARTS_PER_SEC)
-	if burn_parts > BURN_PARTS - SPIKE_LIFT_PARTS:
+	if tally.burn_parts > BirdScoreRules.BURN_PARTS - SPIKE_LIFT_PARTS:
 		speed -= SPIKE_LIFT_PX_PER_SEC
 	spike_y_px = maxf(spike_y_px + speed * get_sim_sec(), camera_y_px + SPIKE_SHOWN_PX)
 
@@ -294,7 +292,7 @@ func _knock_down() -> void:
 	shots = 0
 	_since_shot_parts = RESCUE_PARTS
 	_since_knock_parts = 0
-	_is_scoring = false
+	tally.is_scoring = false
 	_drop_combo()
 	ball.knock_down(spike_y_px, KNOCK_PX_PER_SEC)
 	_events[Event.KNOCKED] = true

@@ -5,6 +5,8 @@ signal settled
 
 const BOARD_SLIDE_SEC: float = 0.25
 const BOARD_SLIDE_FROM_PX: float = 1400.0
+const TEXT_DEPTH: String = "往下 %d 排"
+const TEXT_TO_RECORD: String = "再 %d 分破紀錄"
 
 var _board_rest_y: float = 0.0
 var _is_settled: bool = false
@@ -13,6 +15,8 @@ var _is_settled: bool = false
 @onready var _score_value: Label = %ScoreValue
 @onready var _best_value: Label = %BestValue
 @onready var _new_tag: Control = %NewTag
+@onready var _depth_label: Label = %DepthLabel
+@onready var _to_record_label: Label = %ToRecordLabel
 @onready var _board_sound: AudioStreamPlayer = %BoardSound
 @onready var _record_sound: AudioStreamPlayer = %RecordSound
 
@@ -25,10 +29,14 @@ func is_settled() -> bool:
 	return _is_settled
 
 
-func fill_score(score: int, best_score: int, is_new_best: bool) -> void:
+func fill_score(score: int, best_score: int, is_new_best: bool, deepest_row: int) -> void:
 	_score_value.text = str(score)
 	_best_value.text = str(best_score)
 	_new_tag.visible = is_new_best
+	_depth_label.text = TEXT_DEPTH % deepest_row
+	# 追平不算破紀錄，所以要多 1 分。
+	_to_record_label.text = TEXT_TO_RECORD % (best_score - score + 1)
+	_to_record_label.visible = not is_new_best
 
 
 func slide_in() -> void:

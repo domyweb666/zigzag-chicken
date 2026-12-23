@@ -7,6 +7,7 @@ const BirdFire := preload("res://features/bird/bird_fire.gd")
 const BirdFlightRules := preload("res://features/bird/bird_flight_rules.gd")
 const BirdPose := preload("res://features/bird/bird_pose.gd")
 const BirdRules := preload("res://features/bird/bird_rules.gd")
+const BirdScoreRules := preload("res://features/bird/bird_score_rules.gd")
 
 const SPIN_DAMP: float = 1.1
 const SPIN_MAX_RAD_PER_SEC: float = 16.0
@@ -147,6 +148,13 @@ func eat() -> void:
 		fly.set_delay(slot * SHOT_FLY_GAP_SEC)
 
 
+## 被烏鴉叼走一根：痛一下、掉毛，羽毛圖示晃一晃。
+func lose_feather() -> void:
+	_pose.react(BirdPose.Row.OUCH, BirdPose.OUCH_SEC)
+	burst_feathers(LAUNCH_FEATHERS)
+	shake_shots()
+
+
 func get_dizzy() -> void:
 	_pose.react(BirdPose.Row.DIZZY, BirdPose.DIZZY_SEC)
 	burst_feathers(DIZZY_FEATHERS)
@@ -163,13 +171,14 @@ func hover(delta: float) -> void:
 func show_state(rules: BirdRules, delta: float) -> void:
 	var ball: BirdFlightRules.Ball = rules.ball
 	position = Vector2(ball.at_x_px, ball.at_y_px)
-	_stretch_trail(rules.combo)
+	_stretch_trail(rules.tally.combo)
 	_show_shots(rules.shots)
 	var aim_share: float = float(rules.aim_ticks) / BirdRules.AIM_MAX_TICKS
-	_fire.show_state(rules.charge, float(rules.burn_parts) / BirdRules.BURN_PARTS, _time_speed)
+	var burn_share: float = float(rules.tally.burn_parts) / BirdScoreRules.BURN_PARTS
+	_fire.show_state(rules.tally.charge, burn_share, _time_speed)
 	_show_aim(rules, aim_share)
 	var velocity: Vector2 = Vector2(ball.vx, ball.vy)
-	var mood: int = _pose.pick_mood(velocity, rules.combo, ball.at_y_px - rules.spike_y_px)
+	var mood: int = _pose.pick_mood(velocity, rules.tally.combo, ball.at_y_px - rules.spike_y_px)
 	_pose.show_mood(BirdPose.Mood.AIM if rules.is_aiming else mood, delta * _time_speed)
 	_draw_body(aim_share * AIM_TREMBLE_PX if rules.is_aiming else 0.0)
 

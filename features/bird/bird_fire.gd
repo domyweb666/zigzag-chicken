@@ -2,7 +2,7 @@ extends Node2D
 ## 畫火雞：雞身邊那圈火、身上的火焰、整隻變色、點燃的聲音。集了幾格、還要燒多久由規則算。
 ## 那圈平常亮幾格就是集了幾下，著火時一格一格退，看得出還剩多久。
 
-const BirdRules := preload("res://features/bird/bird_rules.gd")
+const BirdScoreRules := preload("res://features/bird/bird_score_rules.gd")
 
 const RING_RADIUS_PX: float = 98.0
 const DOT_PX: float = 12.0
@@ -64,9 +64,11 @@ func _draw() -> void:
 	if _charge == 0:
 		return
 	var is_burning: bool = _burn_share > 0
-	var lit: int = ceili(BirdRules.FULL_CHARGE * _burn_share) if is_burning else _charge
-	for slot: int in BirdRules.FULL_CHARGE:
-		var turn: float = lerpf(RING_FROM_TURN, RING_TO_TURN, slot / (BirdRules.FULL_CHARGE - 1.0))
+	var lit: int = ceili(BirdScoreRules.FULL_CHARGE * _burn_share) if is_burning else _charge
+	for slot: int in BirdScoreRules.FULL_CHARGE:
+		var turn: float = lerpf(
+			RING_FROM_TURN, RING_TO_TURN, slot / (BirdScoreRules.FULL_CHARGE - 1.0)
+		)
 		var middle: Vector2 = Vector2.UP.rotated(TAU * turn) * RING_RADIUS_PX
 		if slot >= lit:
 			_draw_dot(middle, DOT_PX, EMPTY_COLOR)

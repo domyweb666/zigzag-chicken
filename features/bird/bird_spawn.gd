@@ -2,9 +2,9 @@ extends RefCounted
 ## 生成：照 seed 一組一組往下排井裡的東西，也記著每一格現在是什麼、狐狸飄到哪。
 ## 第 k 組只看 (難度表, seed, k, 已經排了幾排, 前面抽過哪幾組)，不讀玩家，同一個 seed 一定是同一關。
 
-enum Knob { SPIKE_PX_PER_SEC, MIDDLE_PERMILLE, HARD_PERMILLE, GAP_ROWS }
+enum Knob {SPIKE_PX_PER_SEC, MIDDLE_PERMILLE, HARD_PERMILLE, GAP_ROWS, BOMB_PERMILLE, CROW_PERMILLE}
 ## 井裡的一格是什麼。彈簧撞過一次就變成 SPENT_SPRING：照彈，但不再給分。
-enum Kind { EMPTY, BOX, PLATFORM, SPRING, SPENT_SPRING, CORN, FOX }
+enum Kind { EMPTY, BOX, PLATFORM, SPRING, SPENT_SPRING, CORN, FOX, BOMB, CROW }
 enum Tier { EASY, MIDDLE, HARD }
 
 const BirdLayouts := preload("res://features/bird/bird_layouts.gd")
@@ -13,10 +13,15 @@ const EndlessRng := preload("res://features/endless/endless_rng.gd")
 const EndlessTable := preload("res://features/endless/endless_table.gd")
 
 const KNOB_NAMES: PackedStringArray = [
-	"spike_px_per_sec", "middle_permille", "hard_permille", "gap_rows"
+	"spike_px_per_sec",
+	"middle_permille",
+	"hard_permille",
+	"gap_rows",
+	"bomb_permille",
+	"crow_permille"
 ]
 # 尖刺一定要會動，不然放著不玩也不會死。兩組圖案中間至少空一排，不然會黏成一團。
-const KNOB_FLOORS: PackedInt64Array = [1, 0, 0, 1]
+const KNOB_FLOORS: PackedInt64Array = [1, 0, 0, 1, 0, 0]
 const SEED_MAX: int = 0xFFFFFFFF
 const COLUMNS: int = 10
 const CELL_PX: float = 96.0
@@ -28,20 +33,29 @@ const FOX_WALL_ROOM_PX: float = 110.0
 const CLEAR_ABOVE_PX: float = 200.0
 const PERMILLE: int = 1000
 const LAYOUT_STREAM: int = 1
+# 2 是自檢的按法在用。
+const BOMB_STREAM: int = 3
+const CROW_STREAM: int = 4
 # 同一級裡最近出過的這幾組不再抽，才不會一直看到同一個畫面。
 const RECENT_LAYOUTS: int = 6
 # 平均幾組圖案放一隻狐狸。
 const FOX_ONE_IN: int = 3
 # 每往下這麼多排擋一道厚箱子牆。會瞄準的一局大約掉 90 到 110 排，這樣一局碰得到兩道。
 const BOX_WALL_EVERY_ROWS: int = 45
+# 打穿這麼多道牆之後才會出現炸彈箱。
+const BOMB_AFTER_WALLS: int = 1
+# 打穿這麼多道牆之後才會出現烏鴉。
+const CROW_AFTER_WALLS: int = 2
 const MARK_MAYBE_BOX: String = "?"
 const KIND_OF_MARK: Dictionary[String, int] = {
 	".": Kind.EMPTY,
 	"B": Kind.BOX,
+	"X": Kind.BOMB,
 	"=": Kind.PLATFORM,
 	"O": Kind.SPRING,
 	"c": Kind.CORN,
 	"F": Kind.FOX,
+	"V": Kind.CROW,
 }
 
 var _table: EndlessTable
@@ -94,12 +108,12 @@ func get_kind(cell: int) -> int:
 	return _kinds[cell]
 
 
-## 撞到的東西從井裡拿掉，彈簧留著但不再給分。已經撞過的彈簧回傳 false。
+## 撞到的東西從井裡拿掉，彈簧留著但不再給分。已經撞過的彈簧、同一拍先被炸掉的箱子回傳 false。
 func take_hit(cell: int, kind: int) -> bool:
-	if _kinds[cell] == Kind.SPENT_SPRING:
+	if _kinds[cell] == Kind.SPENT_SPRING or _kinds[cell] == Kind.EMPTY:
 		return false
 	_kinds[cell] = Kind.SPENT_SPRING if kind == Kind.SPRING else Kind.EMPTY
-	if kind == Kind.FOX:
+	if kind == Kind.FOX or kind == Kind.CROW:
 		_remove_fox(cell)
 	return true
 
@@ -116,7 +130,7 @@ func get_foxes() -> Array[Fox]:
 	return _foxes
 
 
-## 狐狸左右飄，碰到牆轉身。已經在畫面上方的拿掉。
+## 狐狸和烏鴉左右飄，碰到牆轉身。已經在畫面上方的拿掉。
 func move_foxes(sim_sec: float, camera_y_px: float) -> void:
 	for index: int in range(_foxes.size() - 1, -1, -1):
 		var fox: Fox = _foxes[index]
@@ -162,8 +176,10 @@ func write_hash(writer: EndlessHash) -> void:
 ## 排下一組，連同後面空的那幾排。
 func _add_next() -> void:
 	var layout_rng: EndlessRng = EndlessRng.new(_run_seed, LAYOUT_STREAM, _layout_count)
+	var bomb_rng: EndlessRng = EndlessRng.new(_run_seed, BOMB_STREAM, _layout_count)
 	_last_layout = _pick_layout(layout_rng)
 	_layout_count += 1
+	var bomb_permille: int = _calc_bomb_permille()
 	var is_mirrored: bool = layout_rng.next_below(2) == 1
 	for line: String in _last_layout.split("/"):
 		for column: int in COLUMNS:
@@ -172,7 +188,9 @@ func _add_next() -> void:
 				_kinds.append(Kind.BOX if layout_rng.next_below(2) == 1 else Kind.EMPTY)
 			else:
 				_kinds.append(KIND_OF_MARK[mark])
-			if _kinds[-1] == Kind.FOX:
+			if _kinds[-1] == Kind.BOX and bomb_rng.next_below(PERMILLE) < bomb_permille:
+				_kinds[-1] = Kind.BOMB
+			if _kinds[-1] == Kind.FOX or _kinds[-1] == Kind.CROW:
 				_add_fox(_kinds.size() - 1)
 		_row_count += 1
 	if _last_layout == BirdLayouts.BOX_WALL:
@@ -181,6 +199,15 @@ func _add_next() -> void:
 	_row_count += gap_rows
 	for gap_cell: int in gap_rows * COLUMNS:
 		_kinds.append(Kind.EMPTY)
+
+
+## 箱子牆多米說過剛好，裡面不放炸彈箱。
+func _calc_bomb_permille() -> int:
+	if _box_wall_end_rows.size() < BOMB_AFTER_WALLS:
+		return 0
+	if _last_layout == BirdLayouts.BOX_WALL or _last_layout == BirdLayouts.BOMB_INTRO:
+		return 0
+	return _table.get_value(Knob.BOMB_PERMILLE, _row_count)
 
 
 func _add_fox(cell: int) -> void:
@@ -200,10 +227,9 @@ func _remove_fox(cell: int) -> void:
 
 
 func _pick_layout(layout_rng: EndlessRng) -> String:
-	if _layout_count == 0:
-		return BirdLayouts.OPENING
-	if _row_count >= BOX_WALL_EVERY_ROWS * (_box_wall_end_rows.size() + 1):
-		return BirdLayouts.BOX_WALL
+	var fixed_layout: String = _get_fixed_layout()
+	if not fixed_layout.is_empty():
+		return fixed_layout
 	if _last_layout != BirdLayouts.FOX_LANE and layout_rng.next_below(FOX_ONE_IN) == 0:
 		return BirdLayouts.FOX_LANE
 	# 兩個機率都固定抽，改其中一條曲線才不會牽動另一條。
@@ -214,6 +240,33 @@ func _pick_layout(layout_rng: EndlessRng) -> String:
 	if is_middle:
 		return _pick_fresh(layout_rng, Tier.MIDDLE, BirdLayouts.MIDDLE)
 	return _pick_fresh(layout_rng, Tier.EASY, BirdLayouts.EASY)
+
+
+## 固定在這個位置出現的圖案：開局、過牆後第一次看到新東西、箱子牆。沒有就回傳空字串。
+func _get_fixed_layout() -> String:
+	if _layout_count == 0:
+		return BirdLayouts.OPENING
+	var has_bombs: bool = _table.get_value(Knob.BOMB_PERMILLE, _row_count) > 0
+	if has_bombs and _is_first_after_wall(BOMB_AFTER_WALLS):
+		return BirdLayouts.BOMB_INTRO
+	if _row_count >= BOX_WALL_EVERY_ROWS * (_box_wall_end_rows.size() + 1):
+		return BirdLayouts.BOX_WALL
+	return BirdLayouts.CROW_LANE if _is_crow_next() else ""
+
+
+## 不連續出兩隻。用自己的亂數，調烏鴉多寡才不會牽動其他圖案。
+func _is_crow_next() -> bool:
+	if _box_wall_end_rows.size() < CROW_AFTER_WALLS or _last_layout == BirdLayouts.CROW_LANE:
+		return false
+	var crow_permille: int = _table.get_value(Knob.CROW_PERMILLE, _row_count)
+	if _is_first_after_wall(CROW_AFTER_WALLS):
+		return crow_permille > 0
+	var crow_rng: EndlessRng = EndlessRng.new(_run_seed, CROW_STREAM, _layout_count)
+	return crow_rng.next_below(PERMILLE) < crow_permille
+
+
+func _is_first_after_wall(wall_count: int) -> bool:
+	return _last_layout == BirdLayouts.BOX_WALL and _box_wall_end_rows.size() == wall_count
 
 
 func _roll_permille(layout_rng: EndlessRng, knob: int) -> bool:

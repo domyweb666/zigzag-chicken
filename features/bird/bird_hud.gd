@@ -1,6 +1,7 @@
 extends Control
-## 彈珠雞的字和背景：雲、分數、背景的大連擊數、撞到東西跳出來的加分、開場提示、天空的顏色。只顯示，不算分。
+## 彈珠雞的字和背景：雲、分數、背景的大連擊數、撞到東西跳出來的加分、開場提示、集氣槽、天空的顏色。只顯示，不算分。
 
+const BirdScoreRules := preload("res://features/bird/bird_score_rules.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
 
 const DROPPED_COLOR: Color = Color(0.62, 0.62, 0.72)
@@ -48,12 +49,27 @@ const FLASH_SEC: float = 0.25
 const TEXT_COMBO: String = "x%d"
 const TEXT_POINTS: String = "+%d"
 const TEXT_TO_BEST: String = "最高分 %d"
+const TEXT_CHARGE: String = "集氣 %d/%d"
+const TEXT_BURNING: String = "貫穿中！"
+const CHARGE_COLOR: Color = Color("d9a066")
+# 再撞幾個就滿的時候換亮色，提醒玩家現在斷掉很可惜。
+const CHARGE_NEAR_FULL: int = 12
+const NEAR_FULL_COLOR: Color = Color("fbf236")
+const BURNING_COLOR: Color = Color("df7126")
+const CHARGE_PUNCH_SCALE: float = 1.3
+const TEXT_RECORD: String = "新紀錄！"
+const RECORD_PUNCH_SCALE: float = 2.5
+const RECORD_PUNCH_SEC: float = 0.5
 
 var _combo_tween: Tween
 var _points_tween: Tween
 var _score_tween: Tween
 var _idle_tick: int = 0
 var _walls_passed: int = 0
+var _best_score: int = 0
+var _has_passed_best: bool = false
+var _is_burning: bool = false
+var _charge_fill: StyleBoxFlat
 
 @onready var _score_label: Label = %ScoreLabel
 @onready var _best_label: Label = %BestLabel
@@ -67,16 +83,22 @@ var _walls_passed: int = 0
 @onready var _sky: ColorRect = %Sky
 @onready var _clouds: Node2D = %Clouds
 @onready var _dirt: Node2D = %Dirt
+@onready var _charge_bar: ProgressBar = %ChargeBar
+@onready var _charge_label: Label = %ChargeLabel
 @onready var _hit_sound: AudioStreamPlayer = %HitSound
+@onready var _record_sound: AudioStreamPlayer = %RecordSound
 
 
 func _ready() -> void:
 	var view_size: Vector2 = get_viewport_rect().size
 	if view_size.y > view_size.x * 2:
 		offset_top = NOTCH_DROP_PX
+	_charge_fill = _charge_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	_charge_bar.pivot_offset = _charge_bar.size / 2
 
 
 func open(best_score: int, problem: String) -> void:
+	_best_score = best_score
 	_best_label.text = TEXT_TO_BEST % best_score
 	_best_label.visible = best_score > 0
 	show_problem(problem)
@@ -121,6 +143,25 @@ func flash() -> void:
 func hide_ready() -> void:
 	_ready_group.visible = false
 	_score_label.visible = true
+	_charge_bar.visible = true
+
+
+## 集氣槽：平常是撞了幾個，著火時倒著退，看得出還能貫穿多久。
+func show_charge(tally: BirdScoreRules) -> void:
+	if tally.is_burning():
+		_charge_bar.max_value = BirdScoreRules.BURN_PARTS
+		_charge_bar.value = tally.burn_parts
+		_charge_label.text = TEXT_BURNING
+		_charge_fill.bg_color = BURNING_COLOR
+	else:
+		_charge_bar.max_value = BirdScoreRules.FULL_CHARGE
+		_charge_bar.value = tally.charge
+		_charge_label.text = TEXT_CHARGE % [tally.charge, BirdScoreRules.FULL_CHARGE]
+		var is_near_full: bool = tally.charge >= CHARGE_NEAR_FULL
+		_charge_fill.bg_color = NEAR_FULL_COLOR if is_near_full else CHARGE_COLOR
+	if tally.is_burning() and not _is_burning:
+		_punch(create_tween(), _charge_bar, CHARGE_PUNCH_SCALE)
+	_is_burning = tally.is_burning()
 
 
 func play_hit_sound(combo: int) -> void:
@@ -135,6 +176,9 @@ func pop_hit(score: int, combo: int, points: int, world_pos: Vector2) -> void:
 	_score_label.pivot_offset = _score_label.size / 2
 	_score_tween = _restart_tween(_score_tween)
 	_punch(_score_tween, _score_label, SCORE_PUNCH_SCALE)
+	# 第一次玩還沒有最高分，每一分都是新紀錄，不用慶祝。
+	if _best_score > 0 and score > _best_score and not _has_passed_best:
+		_celebrate_record()
 	_combo_label.text = TEXT_COMBO % combo
 	_combo_label.pivot_offset = _combo_label.size / 2
 	_combo_label.modulate = COMBO_COLORS[mini(combo, COMBO_COLORS.size()) - 1]
@@ -156,6 +200,18 @@ func pop_hit(score: int, combo: int, points: int, world_pos: Vector2) -> void:
 	)
 
 
+## 途中超過最高分的那一下。遊戲不停。
+func _celebrate_record() -> void:
+	_has_passed_best = true
+	_record_sound.play()
+	_best_label.text = TEXT_RECORD
+	# 往下放大，才不會蓋到上面的分數。
+	_best_label.pivot_offset = Vector2(_best_label.size.x / 2, 0.0)
+	_best_label.scale = Vector2.ONE * RECORD_PUNCH_SCALE
+	var punch: Tween = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	punch.tween_property(_best_label, "scale", Vector2.ONE, RECORD_PUNCH_SEC)
+
+
 func show_problem(problem: String) -> void:
 	_save_notice.text = problem
 
@@ -164,6 +220,7 @@ func show_problem(problem: String) -> void:
 func hide_flight() -> void:
 	_score_label.visible = false
 	_best_label.visible = false
+	_charge_bar.visible = false
 	drop_combo()
 
 
@@ -180,6 +237,6 @@ func _restart_tween(old_tween: Tween) -> Tween:
 	return create_tween()
 
 
-func _punch(tween: Tween, label: Label, from_scale: float) -> void:
+func _punch(tween: Tween, label: Control, from_scale: float) -> void:
 	label.scale = Vector2.ONE * from_scale
 	tween.tween_property(label, "scale", Vector2.ONE, COMBO_PUNCH_SEC)

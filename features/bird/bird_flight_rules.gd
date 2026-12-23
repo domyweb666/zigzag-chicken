@@ -10,9 +10,13 @@ const PLATFORM_HEIGHT_PX: float = 48.0
 const BALL_RADIUS_PX: float = 38.0
 const SPRING_RADIUS_PX: float = 46.0
 const CORN_REACH_PX: float = 66.0
-# 氣球和狐狸都算打到，從中心往旁邊、往上下各這麼遠。
-const FOX_HALF_WIDTH_PX: float = 40.0
-const FOX_HALF_HEIGHT_PX: float = 100.0
+# 會自己飄的，從中心往旁邊、往上下各這麼遠都算碰到。狐狸連氣球一起算，所以特別高。
+const FLYING_HALF_WIDTHS_PX: Dictionary[int, float] = {
+	BirdSpawn.Kind.FOX: 40.0, BirdSpawn.Kind.CROW: 55.0
+}
+const FLYING_HALF_HEIGHTS_PX: Dictionary[int, float] = {
+	BirdSpawn.Kind.FOX: 100.0, BirdSpawn.Kind.CROW: 40.0
+}
 
 const GRAVITY_PX_PER_SEC2: float = 2100.0
 const SPEED_MAX_PX_PER_SEC: float = 2600.0
@@ -37,7 +41,7 @@ const STEP_PX: float = 14.0
 var _well: BirdSpawn
 
 
-## 撞到一樣東西。後面三個欄位由 bird_rules.gd 計分時填，給畫面跳字用。
+## 撞到一樣東西。後面四個欄位由 bird_rules.gd 填，給畫面跳字、畫烏鴉叼走羽毛用。
 class Hit:
 	extends RefCounted
 	var kind: int = BirdSpawn.Kind.EMPTY
@@ -47,6 +51,7 @@ class Hit:
 	var points: int = 0
 	var combo: int = 0
 	var score: int = 0
+	var is_theft: bool = false
 
 
 class Ball:
@@ -137,12 +142,12 @@ func slow_to_cruise(ball: Ball, sim_sec: float) -> void:
 func touch_things(ball: Ball, cells: PackedInt32Array) -> void:
 	for cell: int in cells:
 		var kind: int = _well.get_kind(cell)
-		if kind == BirdSpawn.Kind.EMPTY or kind == BirdSpawn.Kind.FOX:
+		if kind == BirdSpawn.Kind.EMPTY or FLYING_HALF_WIDTHS_PX.has(kind):
 			continue
 		if kind != BirdSpawn.Kind.PLATFORM or ball.is_burning:
 			_touch(ball, kind, cell, _well.get_center_x_px(cell), _well.get_center_y_px(cell))
 	for fox: BirdSpawn.Fox in _well.get_foxes():
-		_touch(ball, BirdSpawn.Kind.FOX, fox.cell, fox.at_x_px, fox.at_y_px)
+		_touch(ball, _well.get_kind(fox.cell), fox.cell, fox.at_x_px, fox.at_y_px)
 
 
 ## 雞周圍九格裡已經生成的格子。
@@ -180,9 +185,13 @@ func _touch(ball: Ball, kind: int, cell: int, center_x_px: float, center_y_px: f
 		return
 	var reach_px: float = CORN_REACH_PX
 	if kind != BirdSpawn.Kind.CORN:
-		var is_fox: bool = kind == BirdSpawn.Kind.FOX
-		var half_width_px: float = FOX_HALF_WIDTH_PX if is_fox else BirdSpawn.CELL_PX / 2
-		var half_height_px: float = FOX_HALF_HEIGHT_PX if is_fox else BirdSpawn.CELL_PX / 2
+		var is_flying: bool = FLYING_HALF_WIDTHS_PX.has(kind)
+		var half_width_px: float = (
+			FLYING_HALF_WIDTHS_PX[kind] if is_flying else BirdSpawn.CELL_PX / 2
+		)
+		var half_height_px: float = (
+			FLYING_HALF_HEIGHTS_PX[kind] if is_flying else BirdSpawn.CELL_PX / 2
+		)
 		gap_x -= clampf(gap_x, -half_width_px, half_width_px)
 		gap_y -= clampf(gap_y, -half_height_px, half_height_px)
 		reach_px = BALL_RADIUS_PX
@@ -191,7 +200,8 @@ func _touch(ball: Ball, kind: int, cell: int, center_x_px: float, center_y_px: f
 		return
 	ball.passed[cell] = true
 	_add_hit(ball, kind, cell, center_x_px, center_y_px)
-	if kind != BirdSpawn.Kind.BOX or ball.is_burning:
+	var is_box: bool = kind == BirdSpawn.Kind.BOX or kind == BirdSpawn.Kind.BOMB
+	if not is_box or ball.is_burning:
 		return
 	if ball.get_speed() >= PLOW_PX_PER_SEC:
 		ball.vx *= BOX_KEEP_SPEED

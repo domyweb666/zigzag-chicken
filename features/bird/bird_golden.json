@@ -1,13 +1,13 @@
 {
-  "digest": "d2da17fe4840769f",
+  "digest": "5c9ed166ed0dd484",
   "seeds": [
-    9,
-    26,
-    41
+    319,
+    451,
+    678
   ],
   "config": {
     "schema": "difficulty/1",
-    "revision": 14,
+    "revision": 15,
     "knobs": {
       "spike_px_per_sec": [
         0,
@@ -36,6 +36,14 @@
         2,
         78,
         1
+      ],
+      "bomb_permille": [
+        0,
+        80
+      ],
+      "crow_permille": [
+        0,
+        500
       ]
     }
   }
