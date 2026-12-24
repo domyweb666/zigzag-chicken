@@ -12,7 +12,6 @@ const BirdFlightRules := preload("res://features/bird/bird_flight_rules.gd")
 const BirdHud := preload("res://features/bird/bird_hud.gd")
 const BirdRagdoll := preload("res://features/bird/bird_ragdoll.gd")
 const BirdRules := preload("res://features/bird/bird_rules.gd")
-const BirdSelfcheck := preload("res://features/bird/bird_selfcheck.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
 const DifficultyJson := preload("res://features/bird/bird.json")
 const EndlessReader := preload("res://features/endless/endless_reader.gd")
@@ -21,8 +20,6 @@ const SaveStore := preload("res://features/save/save_store.gd")
 
 const TICK_SEC: float = 1.0 / BirdRules.TICKS_PER_SEC
 const PERMILLE: float = 1000.0
-# 徽章播完之前就算得完，手機也來得及每拍畫一次。
-const SELFCHECK_TICKS: int = 40
 const HIT_KNOCK_SHARE: float = 0.4
 const SHAKE_HIT_PX: float = 9.0
 const SHAKE_PER_COMBO_PX: float = 1.6
@@ -52,7 +49,6 @@ static var _music_sec: float = 0.0
 var _phase: int = Phase.READY
 var _rules: BirdRules
 var _store: SaveStore
-var _selfcheck: BirdSelfcheck
 var _finger_px: Vector2
 # 手指按下去的地方就是搖桿的中心。
 var _press_px: Vector2
@@ -106,7 +102,6 @@ func _ready() -> void:
 		_button_sound.play()
 		_begin()
 		return
-	_selfcheck = BirdSelfcheck.new()
 	# 徽章平常是藏著的。馬上算第一格，不然會先閃過一拍標題畫面。
 	_intro_player.play(INTRO_ANIMATION)
 	_intro_player.advance(0.0)
@@ -124,6 +119,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _phase == Phase.DEAD and touch.pressed and _board.take_press(touch.position):
 		_restart()
 	if touch.pressed and _phase == Phase.READY:
+		if _hud.take_ready_press(touch.position):
+			return
 		_start_sound.play()
 		_begin()
 	if _phase != Phase.PLAYING:
@@ -136,8 +133,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(_delta: float) -> void:
 	if _phase == Phase.READY:
 		_hud.play_idle()
-		_selfcheck.advance(SELFCHECK_TICKS)
-		_hud.show_selfcheck(_selfcheck.get_text())
 		_chicken.hover(TICK_SEC)
 	elif _phase == Phase.PLAYING:
 		if not _pending_touches.is_empty():

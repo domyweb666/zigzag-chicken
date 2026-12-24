@@ -1,0 +1,70 @@
+# 上架用：查與填 App Store Connect 上「彈珠雞」的資料。只能到 Actions 頁手動按，只准 main。
+#   check   只查不改（tools/ios/asc_release.mjs）
+#   fill    文字、類別、年齡分級、價格、地區、審核聯絡人與備註（資料在 tools/ios/asc_listing.json）
+#   media   商品頁截圖（tools/ios/store/6.9）與審查影片（tools/ios/store/review.mp4，沒有就不傳）
+#   submit  全部對過才送出審核，要填建置號。撤回要到後台按
+#   prepare 被退件後在網頁重送用：只換建置與審查備註，不送出
+# 給 Claude：submit 一定要多米當次明講「送審」才跑；fill、media、prepare 會改後台草稿，跑之前也要先問他。
+# 倉庫是公開的，執行紀錄誰都看得到，審核聯絡人只印有沒有。
+name: 上架資料
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check 只查；fill 填文字與設定；media 傳截圖；submit 送審；prepare 只換建置與備註"
+        required: true
+        default: check
+        type: choice
+        options: [check, fill, media, submit, prepare]
+      build:
+        description: "submit、prepare 一定要填建置號（TestFlight 括號裡的數字）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asc-listing
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: org.domyweb.zigzagchicken
+
+jobs:
+  asc:
+    name: 上架資料（${{ inputs.mode }}）
+    # 只准從 main 跑，分支上沒看過的資料不能碰正式後台
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 設暫存路徑
+        run: echo "ASC_KEY_P8_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+      - name: 還原 API 金鑰
+        env:
+          # 跟 ios.yml 一樣：這個倉庫放的是 ASC_PRIVATE_KEY（.p8 原文），兩個名稱都吃
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 || secrets.ASC_PRIVATE_KEY }}
+        run: bash tools/ios/restore_asc_key.sh "$ASC_KEY_P8_PATH"
+      - name: 查或填上架資料
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          # 選用。沒放就從同帳號另一個 app 帶審核聯絡人
+          REVIEW_CONTACT_JSON: ${{ secrets.REVIEW_CONTACT_JSON }}
+          MODE: ${{ inputs.mode }}
+          BUILD_NUMBER: ${{ inputs.build }}
+        run: |
+          if [ "$MODE" = "check" ]; then
+            node tools/ios/asc_release.mjs
+          else
+            node tools/ios/asc_publish.mjs
+          fi
+      - name: 刪金鑰（不管成敗）
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

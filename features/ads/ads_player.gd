@@ -35,6 +35,10 @@ static func start() -> void:
 	if _is_started:
 		return
 	_is_started = true
+	# 只收最普遍級的廣告。
+	var limits: RequestConfiguration = RequestConfiguration.new()
+	limits.max_ad_content_rating = RequestConfiguration.MAX_AD_CONTENT_RATING_G
+	MobileAds.set_request_configuration(limits)
 	var listener: OnInitializationCompleteListener = OnInitializationCompleteListener.new()
 	listener.on_initialization_complete = _on_initialized
 	MobileAds.initialize(listener)
@@ -96,12 +100,19 @@ static func _on_initialized(_status: InitializationStatus) -> void:
 	_load_full_screen()
 
 
+# 隱私權政策和 App Store 的問卷都寫「不追蹤」，所以每次都註明只要非個人化廣告。
+static func _make_request() -> AdRequest:
+	var request: AdRequest = AdRequest.new()
+	request.extras = {"npa": "1"}
+	return request
+
+
 static func _load_banner() -> void:
 	if _is_banner_loaded or _is_banner_loading:
 		return
 	_is_banner_loading = true
 	_banner_request_ms = Time.get_ticks_msec()
-	_banner.load_ad(AdRequest.new())
+	_banner.load_ad(_make_request())
 
 
 static func _on_banner_loaded() -> void:
@@ -127,7 +138,7 @@ static func _load_full_screen() -> void:
 	var events: InterstitialAdLoadCallback = InterstitialAdLoadCallback.new()
 	events.on_ad_loaded = _on_full_screen_loaded
 	events.on_ad_failed_to_load = _on_full_screen_load_failed
-	InterstitialAdLoader.new().load(FULL_SCREEN_UNIT_ID, AdRequest.new(), events)
+	InterstitialAdLoader.new().load(FULL_SCREEN_UNIT_ID, _make_request(), events)
 
 
 static func _on_full_screen_loaded(loaded_ad: InterstitialAd) -> void:

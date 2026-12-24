@@ -60,6 +60,8 @@ const NEAR_FULL_COLOR: Color = Color("fbf236")
 const BURNING_COLOR: Color = Color("df7126")
 const CHARGE_PUNCH_SCALE: float = 1.3
 const TEXT_RECORD: String = "新紀錄！"
+# 已經出貨的版本都連到這裡，網頁不准搬家。
+const PRIVACY_URL: String = "https://domyweb.org/tools/marblechicken/privacy/"
 const RECORD_PUNCH_SCALE: float = 2.5
 const RECORD_PUNCH_SEC: float = 0.5
 
@@ -82,7 +84,7 @@ var _charge_fill: StyleBoxFlat
 @onready var _finger: Sprite2D = %Finger
 @onready var _stick: Node2D = %Stick
 @onready var _stick_knob: Sprite2D = %StickKnob
-@onready var _selfcheck_label: Label = %SelfcheckLabel
+@onready var _privacy_button: Control = %PrivacyButton
 @onready var _flash: ColorRect = %Flash
 @onready var _sky: ColorRect = %Sky
 @onready var _clouds: Node2D = %Clouds
@@ -113,8 +115,12 @@ func play_idle() -> void:
 	_finger.frame = (_idle_tick / FINGER_TICKS) % 2
 
 
-func show_selfcheck(text: String) -> void:
-	_selfcheck_label.text = text
+## 標題畫面按到「隱私權政策」就打開網頁，回傳 true，這一下不能算開始遊戲。
+func take_ready_press(at_px: Vector2) -> bool:
+	if not _privacy_button.get_global_rect().has_point(at_px):
+		return false
+	OS.shell_open(PRIVACY_URL)
+	return true
 
 
 func move_clouds(camera_y_px: float, view_height_px: float) -> void:

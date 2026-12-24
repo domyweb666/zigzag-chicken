@@ -106,6 +106,10 @@ font_size = 33
 outline_size = 6
 outline_color = Color(0, 0, 0, 1)
 
+[sub_resource type="LabelSettings" id="credit_settings"]
+font = ExtResource("5_font")
+font_size = 33
+
 [sub_resource type="LabelSettings" id="notice_settings"]
 font = ExtResource("5_font")
 font_size = 44
@@ -885,19 +889,52 @@ scale = Vector2(6, 6)
 texture = ExtResource("finger")
 hframes = 2
 
-[node name="SelfcheckLabel" type="Label" parent="Hud/FlightHud/ReadyGroup"]
+[node name="PrivacyButton" type="Panel" parent="Hud/FlightHud/ReadyGroup"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 80.0
-offset_top = -150.0
-offset_right = 700.0
-offset_bottom = -100.0
+offset_left = 60.0
+offset_top = -230.0
+offset_right = 380.0
+offset_bottom = -110.0
 mouse_filter = 2
-text = ""
-label_settings = SubResource("notice_settings")
+theme_override_styles/panel = SubResource("result_low_style")
+
+[node name="PrivacyLabel" type="Label" parent="Hud/FlightHud/ReadyGroup/PrivacyButton"]
+layout_mode = 0
+offset_right = 320.0
+offset_bottom = 120.0
+mouse_filter = 2
+text = "隱私權政策"
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CreditPlate" type="Panel" parent="Hud/FlightHud/ReadyGroup"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -600.0
+offset_top = -230.0
+offset_right = -60.0
+offset_bottom = -110.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_low_style")
+
+[node name="CreditLabel" type="Label" parent="Hud/FlightHud/ReadyGroup/CreditPlate"]
+layout_mode = 0
+offset_right = 540.0
+offset_bottom = 120.0
+mouse_filter = 2
+text = "音效 Pixel Combat（有修改）
+Helton Yan，CC BY 4.0"
+label_settings = SubResource("credit_settings")
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="BoardGroup" type="Control" parent="Hud/FlightHud"]
