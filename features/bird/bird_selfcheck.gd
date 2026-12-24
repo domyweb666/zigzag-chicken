@@ -15,7 +15,7 @@ const RUN_TICKS_MAX: int = 1200
 # 每隔這麼多拍射一次，前面幾拍是按著瞄準。
 const CYCLE_TICKS: int = 36
 const HOLD_TICKS: int = 12
-# 手指離雞多遠：左右一樣多，上下偏下面，才掉得深、碰得到比較多東西。
+# 搖桿最多推多遠：左右一樣多，上下偏下面，才掉得深、碰得到比較多東西。
 const REACH_PX: int = 400
 const REACH_UP_PX: int = 150
 const TEXT_RUNNING: String = "自檢中"
@@ -67,9 +67,7 @@ func _play_tick() -> void:
 		var press_rng: EndlessRng = EndlessRng.new(_seeds[_run_index], PRESS_STREAM, _tick)
 		_aim_x_px = press_rng.next_below(REACH_PX * 2) - REACH_PX
 		_aim_y_px = press_rng.next_below(REACH_PX + REACH_UP_PX) - REACH_UP_PX
-	var finger_x_px: int = roundi(_rules.ball.at_x_px) + _aim_x_px
-	var finger_y_px: int = roundi(_rules.ball.at_y_px) + _aim_y_px
-	_rules.step(cycle_tick < HOLD_TICKS, finger_x_px, finger_y_px)
+	_rules.step(cycle_tick < HOLD_TICKS, _aim_x_px, _aim_y_px)
 	_tick += 1
 	if _tick % CYCLE_TICKS == 0 or _rules.is_over():
 		_rules.write_hash(_hash)

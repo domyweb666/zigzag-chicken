@@ -1,5 +1,5 @@
 extends Control
-## 彈珠雞的字和背景：雲、分數、背景的大連擊數、撞到東西跳出來的加分、開場提示、集氣槽、天空的顏色。只顯示，不算分。
+## 彈珠雞的字和背景：雲、分數、背景的大連擊數、撞到東西跳出來的加分、開場提示、集氣槽、搖桿、天空的顏色。只顯示，不算分。
 
 const BirdScoreRules := preload("res://features/bird/bird_score_rules.gd")
 const BirdSpawn := preload("res://features/bird/bird_spawn.gd")
@@ -46,6 +46,8 @@ const CLOUD_TINTS: PackedColorArray = [
 const SCENERY_FADE_SEC: float = 0.4
 const FINGER_TICKS: int = 40
 const FLASH_SEC: float = 0.25
+# 搖桿頭最多離中心這麼遠，手指滑得更遠也只停在圈上。
+const STICK_REACH_PX: float = 84.0
 const TEXT_COMBO: String = "x%d"
 const TEXT_POINTS: String = "+%d"
 const TEXT_TO_BEST: String = "最高分 %d"
@@ -78,6 +80,8 @@ var _charge_fill: StyleBoxFlat
 @onready var _points_label: Label = %PointsLabel
 @onready var _save_notice: Label = %SaveNotice
 @onready var _finger: Sprite2D = %Finger
+@onready var _stick: Node2D = %Stick
+@onready var _stick_knob: Sprite2D = %StickKnob
 @onready var _selfcheck_label: Label = %SelfcheckLabel
 @onready var _flash: ColorRect = %Flash
 @onready var _sky: ColorRect = %Sky
@@ -162,6 +166,13 @@ func show_charge(tally: BirdScoreRules) -> void:
 	if tally.is_burning() and not _is_burning:
 		_punch(create_tween(), _charge_bar, CHARGE_PUNCH_SCALE)
 	_is_burning = tally.is_burning()
+
+
+## 搖桿出現在手指按下去的地方，瞄準的時候才看得到。
+func show_stick(is_shown: bool, center_px: Vector2, push_px: Vector2) -> void:
+	_stick.visible = is_shown
+	_stick.position = center_px
+	_stick_knob.position = push_px.limit_length(STICK_REACH_PX)
 
 
 func play_hit_sound(combo: int) -> void:

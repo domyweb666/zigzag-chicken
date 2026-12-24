@@ -7,23 +7,6 @@ uniform vec4 ring_color : source_color = vec4(0.0);
 // 著火時整隻染色。這裡會蓋掉節點的 modulate，所以要從這裡乘。
 uniform vec4 body_tint : source_color = vec4(1.0);
 
-float ring_near(sampler2D picture, vec2 uv, vec2 pixel) {
-	float near = 0.0;
-	// 只看兩格和三格外的八個方向，不整片掃過，手機才不會太吃力。
-	for (int side = -1; side <= 1; side += 2) {
-		float way = float(side);
-		near = max(near, texture(picture, uv + vec2(2.0 * way, 0.0) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(0.0, 2.0 * way) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(3.0 * way, 0.0) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(0.0, 3.0 * way) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(way, way) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(way, -way) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(2.0 * way, 2.0 * way) * pixel).a);
-		near = max(near, texture(picture, uv + vec2(2.0 * way, -2.0 * way) * pixel).a);
-	}
-	return near;
-}
-
 void fragment() {
 	vec4 here = texture(TEXTURE, UV);
 	float near = max(
@@ -32,6 +15,20 @@ void fragment() {
 	);
 	COLOR = here.a > 0.5 ? vec4(here.rgb * body_tint.rgb, 1.0) : outline_color * step(0.5, near);
 	if (ring_color.a > 0.0 && here.a <= 0.5 && near < 0.5) {
-		COLOR = ring_color * step(0.5, ring_near(TEXTURE, UV, TEXTURE_PIXEL_SIZE));
+		// 只看兩格和三格外的八個方向，不整片掃過，手機才不會太吃力。
+		// 直接寫在這裡：TEXTURE 傳進自訂函式的話，打包時會報錯。
+		float ring_near = 0.0;
+		for (int side = -1; side <= 1; side += 2) {
+			float way = float(side);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(2.0 * way, 0.0) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(0.0, 2.0 * way) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(3.0 * way, 0.0) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(0.0, 3.0 * way) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(way, way) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(way, -way) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(2.0 * way, 2.0 * way) * TEXTURE_PIXEL_SIZE).a);
+			ring_near = max(ring_near, texture(TEXTURE, UV + vec2(2.0 * way, -2.0 * way) * TEXTURE_PIXEL_SIZE).a);
+		}
+		COLOR = ring_color * step(0.5, ring_near);
 	}
 }

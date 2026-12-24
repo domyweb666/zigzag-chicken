@@ -4,6 +4,7 @@ extends Node2D
 enum Phase { READY, PLAYING, DEAD, BROKEN }
 
 const AdsPlayer := preload("res://features/ads/ads_player.gd")
+const BirdAchievements := preload("res://features/bird/bird_achievements.gd")
 const BirdBoard := preload("res://features/bird/bird_board.gd")
 const BirdChicken := preload("res://features/bird/bird_chicken.gd")
 const BirdField := preload("res://features/bird/bird_field.gd")
@@ -20,9 +21,6 @@ const SaveStore := preload("res://features/save/save_store.gd")
 
 const TICK_SEC: float = 1.0 / BirdRules.TICKS_PER_SEC
 const PERMILLE: float = 1000.0
-const SCOREBOARD_DELAY_SEC: float = 0.6
-# 全螢幕廣告整片都能點，要等更久，死前狂點的那幾下才不會按到廣告。
-const AD_DELAY_SEC: float = 1.0
 # 徽章播完之前就算得完，手機也來得及每拍畫一次。
 const SELFCHECK_TICKS: int = 40
 const HIT_KNOCK_SHARE: float = 0.4
@@ -56,12 +54,13 @@ var _rules: BirdRules
 var _store: SaveStore
 var _selfcheck: BirdSelfcheck
 var _finger_px: Vector2
+# 手指按下去的地方就是搖桿的中心。
+var _press_px: Vector2
 # 兩拍之間按下去和放開都要算數：先排隊，一拍交一個給規則。
 var _pending_touches: Array[bool] = []
 var _is_held: bool = false
 var _shake_px: float = 0.0
-# 死的時候雞常常已經被彈回上面，記分板要寫的是這一局最深到過哪。
-var _deepest_row: int = 0
+var _run: BirdAchievements = BirdAchievements.new()
 
 @onready var _world: Node2D = %World
 @onready var _field: BirdField = %Field
@@ -97,7 +96,8 @@ func _ready() -> void:
 	_store = SaveStore.new()
 	_hud.open(_store.get_best_score(), _store.get_problem())
 	_music.play(_music_sec)
-	_board.settled.connect(_on_board_settled)
+	_board.ad_started.connect(_on_ad_started)
+	_board.opened.connect(_on_board_opened)
 	AdsPlayer.start()
 	_draw_world()
 	# 重來直接開始往下掉，不再停在開場。
@@ -120,7 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if touch == null or touch.index != 0:
 		return
 	_finger_px = touch.position
-	if _phase == Phase.DEAD and touch.pressed and _board.is_settled():
+	_press_px = touch.position if touch.pressed else _press_px
+	if _phase == Phase.DEAD and touch.pressed and _board.take_press(touch.position):
 		_restart()
 	if touch.pressed and _phase == Phase.READY:
 		_start_sound.play()
@@ -141,9 +142,10 @@ func _physics_process(_delta: float) -> void:
 	elif _phase == Phase.PLAYING:
 		if not _pending_touches.is_empty():
 			_is_held = _pending_touches.pop_front()
-		var finger_y_px: float = _finger_px.y + _rules.camera_y_px
-		_rules.step(_is_held, roundi(_finger_px.x), roundi(finger_y_px))
-		_deepest_row = maxi(_deepest_row, _rules.get_progress())
+		var stick_px: Vector2i = Vector2i((_finger_px - _press_px).round())
+		_rules.step(_is_held, stick_px.x, stick_px.y)
+		_hud.show_stick(_rules.is_aiming, _press_px, stick_px)
+		_run.watch(_rules)
 		_show_step()
 		if _rules.is_over():
 			_die()
@@ -245,32 +247,17 @@ func _die() -> void:
 	_slam(SHAKE_DEATH_PX, VIBRATE_DEATH_MS)
 	_hud.flash()
 	# 一局結算就存檔，這是唯一存檔的時機。
-	var is_new_best: bool = _store.submit_score(_rules.tally.score)
-	_board.fill_score(_rules.tally.score, _store.get_best_score(), is_new_best, _deepest_row)
-	AdsPlayer.count_round()
-	# 破紀錄是最開心的一刻，不拿廣告打斷，順延到下一局。
-	if not is_new_best and AdsPlayer.is_full_screen_due():
-		get_tree().create_timer(AD_DELAY_SEC).timeout.connect(_show_full_screen_ad)
-		return
-	get_tree().create_timer(SCOREBOARD_DELAY_SEC).timeout.connect(_show_board)
+	_board.close_round(_run, _store, _rules.tally.score)
 
 
-func _show_full_screen_ad() -> void:
+func _on_ad_started() -> void:
 	_music.stream_paused = true
-	AdsPlayer.show_full_screen(_show_board)
 
 
-func _show_board() -> void:
+func _on_board_opened() -> void:
 	_music.stream_paused = false
 	_hud.hide_flight()
 	_hud.show_problem(_store.get_problem())
-	_board.slide_in()
-
-
-# 存檔出問題的提示也在畫面頂端，那一局讓給提示，不放橫幅。
-func _on_board_settled() -> void:
-	if _store.get_problem().is_empty():
-		AdsPlayer.show_banner()
 
 
 # 重載會切斷聲音，所以音樂記住位置接著播，按鈕聲等新場景好了才響。

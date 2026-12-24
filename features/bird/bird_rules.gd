@@ -31,8 +31,8 @@ const REFILL_PARTS: int = 1000 * PARTS_PER_MS
 const SLOW_PERMILLE: int = 150
 # 0.07 秒走完整段慢下來的過程。
 const SLOW_STEP_PERMILLE: int = 238
-# 手指離雞比這個近就分不出是哪個方向，箭頭維持原來的方向。
-const AIM_DEAD_ZONE_PX: float = 70.0
+# 搖桿推不到這麼遠就分不出是哪個方向，箭頭維持原來的方向。比手指點一下會滑動的距離大一點。
+const STICK_DEAD_ZONE_PX: float = 30.0
 const AIM_MAX_TICKS: int = 150
 const AIM_STILL_PX_PER_SEC: float = 150.0
 const FOX_POINTS: int = 80
@@ -97,16 +97,16 @@ func _init(table: EndlessTable, run_seed: int) -> void:
 	well.fill_to(camera_y_px + GEN_AHEAD_PX)
 
 
-## 手指的位置是井裡的座標，沒按著的時候不會用到。
-func step(is_held: bool, finger_x_px: int, finger_y_px: int) -> void:
+## 後兩個是搖桿從中心推開多少，往右、往下是正的。沒按著的時候不會用到。
+func step(is_held: bool, stick_x_px: int, stick_y_px: int) -> void:
 	if is_over():
 		return
 	_events.clear()
 	blasted.clear()
-	_take_finger(is_held, finger_x_px, finger_y_px)
+	_take_finger(is_held, stick_x_px, stick_y_px)
 	_set_pace()
 	_fly()
-	_update_aim(1, finger_x_px, finger_y_px)
+	_update_aim(1, stick_x_px, stick_y_px)
 	_update_pressure()
 	camera_y_px += maxf((ball.at_y_px - CHICKEN_BELOW_TOP_PX - camera_y_px) * CAMERA_CATCH, 0.0)
 	well.move_foxes(get_sim_sec(), camera_y_px)
@@ -150,10 +150,10 @@ func get_sim_sec() -> float:
 	return float(_moved_permille) / PARTS_PER_SEC
 
 
-func _take_finger(is_held: bool, finger_x_px: int, finger_y_px: int) -> void:
+func _take_finger(is_held: bool, stick_x_px: int, stick_y_px: int) -> void:
 	if is_held and not _was_held:
 		_is_pressing = true
-		_update_aim(0, finger_x_px, finger_y_px)
+		_update_aim(0, stick_x_px, stick_y_px)
 	elif not is_held:
 		_is_pressing = false
 		if is_aiming:
@@ -218,12 +218,12 @@ func _drop_combo() -> void:
 		_events[Event.COMBO_DROPPED] = true
 
 
-## 手指沒動、雞在動，方向也會變，所以每一拍都要重算。按太久會自動射出去。
-func _update_aim(ticks: int, finger_x_px: int, finger_y_px: int) -> void:
+## 方向只看搖桿，雞飛到哪裡都不影響。按太久會自動射出去。
+func _update_aim(ticks: int, stick_x_px: int, stick_y_px: int) -> void:
 	if _is_pressing and not is_aiming and shots > 0:
 		is_aiming = true
 		aim_ticks = 0
-		# 手指直接按在雞身上時，先用現在飛的方向；幾乎停著就往正下方，往上會撞尖刺。
+		# 搖桿還沒推開時，先用現在飛的方向；幾乎停著就往正下方，往上會撞尖刺。
 		aim_x = 0.0
 		aim_y = 1.0
 		if ball.get_speed() >= AIM_STILL_PX_PER_SEC:
@@ -231,12 +231,10 @@ func _update_aim(ticks: int, finger_x_px: int, finger_y_px: int) -> void:
 			aim_y = ball.vy / ball.get_speed()
 	if not is_aiming:
 		return
-	var to_x: float = finger_x_px - ball.at_x_px
-	var to_y: float = finger_y_px - ball.at_y_px
-	var to_px: float = sqrt(to_x * to_x + to_y * to_y)
-	if to_px > AIM_DEAD_ZONE_PX:
-		aim_x = to_x / to_px
-		aim_y = to_y / to_px
+	var push_px: float = sqrt(stick_x_px * stick_x_px + stick_y_px * stick_y_px)
+	if push_px > STICK_DEAD_ZONE_PX:
+		aim_x = stick_x_px / push_px
+		aim_y = stick_y_px / push_px
 	aim_ticks += ticks
 	if aim_ticks >= AIM_MAX_TICKS:
 		_shoot()

@@ -19,7 +19,8 @@
 [ext_resource type="Texture2D" path="res://features/bird/bird_feather.png" id="feather"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_cloud.png" id="cloud"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_finger.png" id="finger"]
-[ext_resource type="Texture2D" path="res://features/bird/bird_intro.png" id="intro"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_stick.png" id="stick"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_splash.png" id="intro"]
 [ext_resource type="FontFile" path="res://features/bird/bird_font_cubic11.ttf" id="5_font"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_1.wav" id="turn1"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_2.wav" id="turn2"]
@@ -29,6 +30,10 @@
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_button.wav" id="button"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_start.wav" id="start"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_music.ogg" id="music"]
+
+[ext_resource type="Script" path="res://features/bird/bird_badges.gd" id="badge_page"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_badges.png" id="badges"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_chicken.png" id="chicken_sheet"]
 
 [sub_resource type="ShaderMaterial" id="outline_material"]
 shader = ExtResource("outline")
@@ -137,21 +142,62 @@ border_width_right = 12
 border_width_bottom = 12
 border_color = Color(1, 1, 1, 1)
 
-[sub_resource type="StyleBoxFlat" id="tag_style"]
-bg_color = Color(0.6745, 0.1961, 0.1961, 1)
+[sub_resource type="StyleBoxFlat" id="result_frame_style"]
+bg_color = Color(0.086, 0.082, 0.122, 1)
+border_width_left = 10
+border_width_top = 10
+border_width_right = 10
+border_width_bottom = 10
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="result_card_style"]
+bg_color = Color(0.086, 0.082, 0.122, 1)
 border_width_left = 6
 border_width_top = 6
 border_width_right = 6
 border_width_bottom = 6
 border_color = Color(1, 1, 1, 1)
 
-[sub_resource type="StyleBoxFlat" id="button_style"]
-bg_color = Color(0, 0, 0, 1)
-border_width_left = 12
-border_width_top = 12
-border_width_right = 12
-border_width_bottom = 12
+[sub_resource type="StyleBoxFlat" id="result_low_style"]
+bg_color = Color(0.086, 0.082, 0.122, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.349, 0.373, 0.463, 1)
+
+[sub_resource type="StyleBoxFlat" id="result_retry_style"]
+bg_color = Color(0.6745, 0.1961, 0.1961, 1)
+border_width_left = 10
+border_width_top = 10
+border_width_right = 10
+border_width_bottom = 10
 border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="result_bar_back_style"]
+bg_color = Color(0.204, 0.196, 0.29, 1)
+
+[sub_resource type="StyleBoxFlat" id="result_bar_fill_style"]
+bg_color = Color(0.8745, 0.4431, 0.149, 1)
+
+[sub_resource type="LabelSettings" id="result_title_settings"]
+font = ExtResource("5_font")
+font_size = 88
+outline_size = 14
+outline_color = Color(0, 0, 0, 1)
+
+[sub_resource type="LabelSettings" id="result_value_settings"]
+font = ExtResource("5_font")
+font_size = 132
+
+[sub_resource type="LabelSettings" id="result_line_settings"]
+font = ExtResource("5_font")
+font_size = 44
+
+[sub_resource type="Gradient" id="confetti_gradient"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.2, 0.4, 0.6, 0.8)
+colors = PackedColorArray(0.984, 0.949, 0.212, 1, 0.875, 0.443, 0.149, 1, 0.6, 0.898, 0.314, 1, 0.373, 0.804, 0.894, 1, 0.851, 0.341, 0.388, 1)
 
 [sub_resource type="Gradient" id="grass_gradient"]
 interpolation_mode = 1
@@ -222,34 +268,22 @@ step = 0.01
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("Center/Badge:frame")
+tracks/0/path = NodePath(".:modulate")
 tracks/0/interp = 1
 tracks/0/loop_wrap = false
 tracks/0/keys = {
-"times": PackedFloat32Array(0.0, 0.18, 0.36, 0.54, 0.72, 0.9, 1.08, 1.26, 1.44),
-"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
-"update": 1,
-"values": [0, 1, 2, 3, 4, 5, 6, 7, 8]
-}
-tracks/1/type = "value"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath(".:modulate")
-tracks/1/interp = 1
-tracks/1/loop_wrap = false
-tracks/1/keys = {
 "times": PackedFloat32Array(1.62, 1.87),
 "transitions": PackedFloat32Array(1, 1),
 "update": 0,
 "values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
 }
-tracks/2/type = "value"
-tracks/2/imported = false
-tracks/2/enabled = true
-tracks/2/path = NodePath(".:visible")
-tracks/2/interp = 1
-tracks/2/loop_wrap = false
-tracks/2/keys = {
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
 "times": PackedFloat32Array(0, 1.87),
 "transitions": PackedFloat32Array(1, 1),
 "update": 1,
@@ -714,6 +748,24 @@ horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
 
+[node name="Stick" type="Node2D" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+
+[node name="StickRing" type="Sprite2D" parent="Hud/Stick"]
+modulate = Color(1, 1, 1, 0.55)
+scale = Vector2(6, 6)
+texture = ExtResource("stick")
+hframes = 2
+
+[node name="StickKnob" type="Sprite2D" parent="Hud/Stick"]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.85)
+scale = Vector2(6, 6)
+texture = ExtResource("stick")
+hframes = 2
+frame = 1
+
 [node name="FlightHud" type="Control" parent="Hud"]
 unique_name_in_owner = true
 script = ExtResource("hud")
@@ -824,7 +876,7 @@ offset_top = 1052.0
 offset_right = 1080.0
 offset_bottom = 1142.0
 mouse_filter = 2
-text = "按住瞄準，放手往手指飛"
+text = "按住轉搖桿，放手射出去"
 label_settings = SubResource("button_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -868,144 +920,574 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_top = -200.0
 mouse_filter = 2
-color = Color(0, 0, 0, 0.55)
+color = Color(0.05, 0.047, 0.086, 0.88)
 
 [node name="Board" type="Control" parent="Hud/FlightHud/BoardGroup"]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Results" type="Control" parent="Hud/FlightHud/BoardGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -450.0
-offset_top = -400.0
 offset_right = 450.0
-offset_bottom = 332.0
+offset_bottom = 1400.0
 mouse_filter = 2
 
-[node name="Frame" type="Panel" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="Confetti" type="CPUParticles2D" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+position = Vector2(450, -120)
+emitting = false
+amount = 90
+lifetime = 2.6
+one_shot = true
+explosiveness = 0.75
+emission_shape = 3
+emission_rect_extents = Vector2(520, 20)
+direction = Vector2(0, 1)
+spread = 60.0
+gravity = Vector2(0, 520)
+initial_velocity_min = 60.0
+initial_velocity_max = 420.0
+scale_amount_min = 12.0
+scale_amount_max = 18.0
+color_initial_ramp = SubResource("confetti_gradient")
+
+[node name="BoardGrass1" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+position = Vector2(52, 271)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 9
+vframes = 1
+frame = 1
+
+[node name="BoardGrass2" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+position = Vector2(142, 271)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 9
+vframes = 1
+frame = 1
+
+[node name="BoardGrass3" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+position = Vector2(232, 271)
+scale = Vector2(5, 5)
+texture = ExtResource("things")
+hframes = 9
+vframes = 1
+frame = 1
+
+[node name="BoardHen" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+position = Vector2(142, 132)
+scale = Vector2(6, 6)
+texture = ExtResource("chicken_sheet")
+hframes = 24
+vframes = 22
+frame = 2
+
+[node name="BoardTitle" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
 layout_mode = 0
+offset_left = 290.0
+offset_top = 24.0
 offset_right = 900.0
-offset_bottom = 564.0
+offset_bottom = 144.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("panel_style")
+text = "被尖刺追上了"
+label_settings = SubResource("result_title_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="ScoreCaption" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="BoardSubtitle" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 290.0
+offset_top = 160.0
+offset_right = 900.0
+offset_bottom = 236.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("hint_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ScoreFrame" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 0.0
-offset_top = 40.0
+offset_top = 314.0
 offset_right = 900.0
-offset_bottom = 90.0
+offset_bottom = 622.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_frame_style")
+
+[node name="ScoreCaption" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 344.0
+offset_right = 450.0
+offset_bottom = 400.0
 mouse_filter = 2
 text = "這一局"
 label_settings = SubResource("caption_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ScoreValue" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="ScoreValue" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 0.0
-offset_top = 84.0
-offset_right = 900.0
-offset_bottom = 214.0
+offset_top = 394.0
+offset_right = 450.0
+offset_bottom = 534.0
 mouse_filter = 2
 text = "0"
-label_settings = SubResource("value_settings")
+label_settings = SubResource("result_value_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="DepthLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="BestCaption" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 0.0
-offset_top = 212.0
+offset_left = 450.0
+offset_top = 344.0
 offset_right = 900.0
-offset_bottom = 262.0
-mouse_filter = 2
-text = ""
-label_settings = SubResource("caption_settings")
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BestCaption" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
-layout_mode = 0
-offset_left = 0.0
-offset_top = 302.0
-offset_right = 900.0
-offset_bottom = 352.0
+offset_bottom = 400.0
 mouse_filter = 2
 text = "最高分"
 label_settings = SubResource("caption_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="NewTag" type="Panel" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="BestValue" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 548.0
-offset_top = 296.0
-offset_right = 712.0
-offset_bottom = 356.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("tag_style")
-
-[node name="NewTagLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/NewTag"]
-layout_mode = 0
-offset_left = 0.0
-offset_top = 8.0
-offset_right = 164.0
-offset_bottom = 48.0
-mouse_filter = 2
-text = "新紀錄"
-label_settings = SubResource("small_settings")
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BestValue" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 0.0
-offset_top = 346.0
+offset_left = 450.0
+offset_top = 394.0
 offset_right = 900.0
-offset_bottom = 476.0
+offset_bottom = 534.0
 mouse_filter = 2
 text = "0"
 label_settings = SubResource("value_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ToRecordLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board"]
+[node name="RecordBar" type="ProgressBar" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 40.0
+offset_top = 540.0
+offset_right = 860.0
+offset_bottom = 554.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("result_bar_back_style")
+theme_override_styles/fill = SubResource("result_bar_fill_style")
+show_percentage = false
+
+[node name="RecordLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 0.0
-offset_top = 474.0
+offset_top = 558.0
 offset_right = 900.0
-offset_bottom = 524.0
+offset_bottom = 614.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SourceFrame" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 646.0
+offset_right = 900.0
+offset_bottom = 976.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_low_style")
+
+[node name="SourceNames" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 40.0
+offset_top = 664.0
+offset_right = 640.0
+offset_bottom = 900.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 0
+
+[node name="SourcePoints" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 560.0
+offset_top = 664.0
+offset_right = 860.0
+offset_bottom = 900.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 2
+self_modulate = Color(0.984, 0.949, 0.212, 1)
+
+[node name="SourceLine" type="ColorRect" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 906.0
+offset_right = 860.0
+offset_bottom = 910.0
+mouse_filter = 2
+color = Color(0.349, 0.373, 0.463, 1)
+
+[node name="SummaryLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 912.0
+offset_right = 900.0
+offset_bottom = 968.0
 mouse_filter = 2
 text = ""
 label_settings = SubResource("caption_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="RetryPlate" type="Panel" parent="Hud/FlightHud/BoardGroup/Board"]
-layout_mode = 0
-offset_left = 225.0
-offset_top = 604.0
-offset_right = 675.0
-offset_bottom = 724.0
-mouse_filter = 2
-theme_override_styles/panel = SubResource("button_style")
-
-[node name="RetryLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/RetryPlate"]
+[node name="BadgeCaption" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 0.0
-offset_top = 14.0
-offset_right = 450.0
-offset_bottom = 104.0
+offset_top = 994.0
+offset_right = 900.0
+offset_bottom = 1054.0
 mouse_filter = 2
-text = "點一下重來"
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BadgeCard1" type="Control" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 1062.0
+offset_right = 900.0
+offset_bottom = 1218.0
+mouse_filter = 2
+
+[node name="Frame" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 156.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_card_style")
+
+[node name="Picture" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+position = Vector2(90, 78)
+scale = Vector2(2.5, 2.5)
+texture = ExtResource("badges")
+hframes = 18
+vframes = 2
+frame = 0
+
+[node name="Title" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 18.0
+offset_right = 740.0
+offset_bottom = 84.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("hint_settings")
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="Condition" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 84.0
+offset_right = 740.0
+offset_bottom = 140.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="CountLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 26.0
+offset_right = 870.0
+offset_bottom = 82.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Bar" type="ProgressBar" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard1"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 140.0
+offset_right = 870.0
+offset_bottom = 148.0
+mouse_filter = 2
+visible = false
+theme_override_styles/background = SubResource("result_bar_back_style")
+theme_override_styles/fill = SubResource("result_bar_fill_style")
+show_percentage = false
+
+[node name="BadgeCard2" type="Control" parent="Hud/FlightHud/BoardGroup/Board/Results"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 1232.0
+offset_right = 900.0
+offset_bottom = 1388.0
+mouse_filter = 2
+
+[node name="Frame" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 156.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_card_style")
+
+[node name="Picture" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+position = Vector2(90, 78)
+scale = Vector2(2.5, 2.5)
+texture = ExtResource("badges")
+hframes = 18
+vframes = 2
+frame = 0
+
+[node name="Title" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 18.0
+offset_right = 740.0
+offset_bottom = 84.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("hint_settings")
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="Condition" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 84.0
+offset_right = 740.0
+offset_bottom = 140.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 0
+vertical_alignment = 1
+
+[node name="CountLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 26.0
+offset_right = 870.0
+offset_bottom = 82.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("caption_settings")
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Bar" type="ProgressBar" parent="Hud/FlightHud/BoardGroup/Board/Results/BadgeCard2"]
+layout_mode = 0
+offset_left = 180.0
+offset_top = 140.0
+offset_right = 870.0
+offset_bottom = 148.0
+mouse_filter = 2
+visible = false
+theme_override_styles/background = SubResource("result_bar_back_style")
+theme_override_styles/fill = SubResource("result_bar_fill_style")
+show_percentage = false
+
+[node name="BoardButtons" type="Control" parent="Hud/FlightHud/BoardGroup/Board"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -264.0
+offset_right = 450.0
+mouse_filter = 2
+
+[node name="RetryButton" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/BoardButtons"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 150.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_retry_style")
+
+[node name="RetryLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/BoardButtons/RetryButton"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 150.0
+mouse_filter = 2
+text = "再玩一次"
+label_settings = SubResource("button_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BadgesButton" type="Panel" parent="Hud/FlightHud/BoardGroup/Board/BoardButtons"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 168.0
+offset_right = 900.0
+offset_bottom = 264.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_low_style")
+
+[node name="BadgesLabel" type="Label" parent="Hud/FlightHud/BoardGroup/Board/BoardButtons/BadgesButton"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 96.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+self_modulate = Color(0.984, 0.949, 0.212, 1)
+
+[node name="BadgePage" type="Control" parent="Hud/FlightHud/BoardGroup"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("badge_page")
+
+[node name="PageBack" type="ColorRect" parent="Hud/FlightHud/BoardGroup/BadgePage"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -200.0
+mouse_filter = 2
+color = Color(0.05, 0.047, 0.086, 1)
+
+[node name="PageTitle" type="Label" parent="Hud/FlightHud/BoardGroup/BadgePage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -450.0
+offset_right = 450.0
+offset_bottom = 120.0
+mouse_filter = 2
+label_settings = SubResource("result_title_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BadgeCells" type="Control" parent="Hud/FlightHud/BoardGroup/BadgePage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -510.0
+offset_right = 510.0
+offset_bottom = 1700.0
+mouse_filter = 2
+
+[node name="BadgeCell" type="Control" parent="Hud/FlightHud/BoardGroup/BadgePage/BadgeCells"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 340.0
+offset_bottom = 248.0
+mouse_filter = 2
+
+[node name="Picture" type="Sprite2D" parent="Hud/FlightHud/BoardGroup/BadgePage/BadgeCells/BadgeCell"]
+position = Vector2(170, 72)
+scale = Vector2(3, 3)
+texture = ExtResource("badges")
+hframes = 18
+vframes = 2
+frame = 0
+
+[node name="Title" type="Label" parent="Hud/FlightHud/BoardGroup/BadgePage/BadgeCells/BadgeCell"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 148.0
+offset_right = 340.0
+offset_bottom = 198.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("result_line_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Condition" type="Label" parent="Hud/FlightHud/BoardGroup/BadgePage/BadgeCells/BadgeCell"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 198.0
+offset_right = 340.0
+offset_bottom = 238.0
+mouse_filter = 2
+text = ""
+label_settings = SubResource("small_settings")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BackButton" type="Panel" parent="Hud/FlightHud/BoardGroup/BadgePage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -130.0
+offset_right = 450.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_frame_style")
+
+[node name="BackLabel" type="Label" parent="Hud/FlightHud/BoardGroup/BadgePage/BackButton"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 900.0
+offset_bottom = 130.0
+mouse_filter = 2
+text = "回去"
 label_settings = SubResource("button_settings")
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -1018,21 +1500,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0, 0, 0, 1)
 
-[node name="Center" type="Control" parent="Hud/Intro"]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-mouse_filter = 2
-
-[node name="Badge" type="Sprite2D" parent="Hud/Intro/Center"]
+[node name="Badge" type="TextureRect" parent="Hud/Intro"]
 texture_filter = 2
-scale = Vector2(1.6, 1.6)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
 texture = ExtResource("intro")
-hframes = 3
-vframes = 3
+expand_mode = 1
+stretch_mode = 5
 
 [node name="IntroPlayer" type="AnimationPlayer" parent="Hud/Intro"]
 unique_name_in_owner = true
@@ -1094,6 +1571,15 @@ volume_db = -6.0
 [node name="BoardSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
 stream = ExtResource("board_sound")
+
+[node name="LineSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("combo")
+volume_db = -8.0
+
+[node name="BadgeSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("start")
 
 [node name="RecordSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
