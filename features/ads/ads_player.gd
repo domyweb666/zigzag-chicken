@@ -3,9 +3,10 @@ extends RefCounted
 ## 沒網路、載入失敗、不是手機，全部當成「沒有廣告」，遊戲照常走。
 ## 全部用靜態變數：按「再玩一次」會重載場景，載好的廣告和計時不能跟著重來。
 
-# Google 公開的 iOS 測試廣告編號。上架前才換成多米 AdMob 帳號的編號，開發時用正式的會被停權。
-const BANNER_UNIT_ID: String = "ca-app-pub-3940256099942544/2934735716"
-const FULL_SCREEN_UNIT_ID: String = "ca-app-pub-3940256099942544/4411468910"
+# 多米 AdMob 帳號的正式編號（多米 2026-12-24 要求換上）。自己人一直點會被 Google 當成灌點擊、停掉帳號。
+# 在電腦上跑，外掛只給假廣告，不會連到這兩個編號。
+const BANNER_UNIT_ID: String = "ca-app-pub-7643759977011671/6129084485"
+const FULL_SCREEN_UNIT_ID: String = "ca-app-pub-7643759977011671/6601883899"
 const FULL_SCREEN_GAP_MS: int = 180000
 const FULL_SCREEN_GAP_ROUNDS: int = 5
 # 沒網路時一局只有幾秒，每局都重要一次廣告會太頻繁。

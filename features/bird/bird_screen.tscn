@@ -20,6 +20,7 @@
 [ext_resource type="Texture2D" path="res://features/bird/bird_cloud.png" id="cloud"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_finger.png" id="finger"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_stick.png" id="stick"]
+[ext_resource type="Texture2D" path="res://features/bird/bird_arrow.png" id="arrow"]
 [ext_resource type="Texture2D" path="res://features/bird/bird_splash.png" id="intro"]
 [ext_resource type="FontFile" path="res://features/bird/bird_font_cubic11.ttf" id="5_font"]
 [ext_resource type="AudioStream" path="res://features/bird/bird_sfx_turn_1.wav" id="turn1"]
@@ -681,18 +682,14 @@ texture = ExtResource("things")
 hframes = 9
 frame = 6
 
-[node name="Arrow" type="Node2D" parent="World"]
+[node name="Arrow" type="Sprite2D" parent="World"]
 unique_name_in_owner = true
 z_index = 4
 visible = false
-
-[node name="ArrowEdge" type="Polygon2D" parent="World/Arrow"]
-color = Color(0, 0, 0, 1)
-polygon = PackedVector2Array(62, -22, 168, -22, 168, -58, 246, 0, 168, 58, 168, 22, 62, 22)
-
-[node name="ArrowBody" type="Polygon2D" parent="World/Arrow"]
-color = Color(0.9843, 0.949, 0.2118, 1)
-polygon = PackedVector2Array(72, -12, 178, -12, 178, -38, 229, 0, 178, 38, 178, 12, 72, 12)
+scale = Vector2(6, 6)
+texture = ExtResource("arrow")
+hframes = 16
+vframes = 8
 
 [node name="Spikes" type="Node2D" parent="World"]
 unique_name_in_owner = true

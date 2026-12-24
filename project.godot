@@ -8,6 +8,10 @@
 
 config_version=5
 
+[admob]
+
+general/ios/app_id="ca-app-pub-7643759977011671~1068329493"
+
 [application]
 
 config/name="彈珠雞"

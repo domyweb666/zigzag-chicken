@@ -78,7 +78,7 @@ var _time_speed: float = 1.0
 @onready var _shots: Node2D = %Shots
 @onready var _feathers: CPUParticles2D = %Feathers
 @onready var _trail: Line2D = %Trail
-@onready var _arrow: Node2D = %Arrow
+@onready var _arrow: Sprite2D = %Arrow
 @onready var _thud_sound: AudioStreamPlayer = %ThudSound
 @onready var _shot_sound: AudioStreamPlayer = %ShotSound
 @onready var _empty_sound: AudioStreamPlayer = %EmptySound
@@ -221,7 +221,10 @@ func _stretch_trail(combo: int) -> void:
 func _show_aim(rules: BirdRules, aim_share: float) -> void:
 	_arrow.visible = rules.is_aiming
 	_arrow.position = position
-	_arrow.rotation = Vector2(rules.aim_x, rules.aim_y).angle()
+	# 換圖不旋轉：一轉格子就歪了，跟雞不像同一套像素。
+	var angle_count: int = _arrow.hframes * _arrow.vframes
+	var turn_share: float = Vector2(rules.aim_x, rules.aim_y).angle() / TAU
+	_arrow.frame = posmod(roundi(turn_share * angle_count), angle_count)
 	_arrow.modulate = Color.WHITE.lerp(AIM_WARN_COLOR, pow(aim_share, AIM_WARN_CURVE))
 
 
